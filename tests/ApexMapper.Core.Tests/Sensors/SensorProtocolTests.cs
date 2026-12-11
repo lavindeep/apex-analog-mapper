@@ -125,7 +125,7 @@ public class SensorProtocolTests
     }
 
     [Fact]
-    public void Only_two_commands_can_be_built()
+    public void Only_allowlisted_commands_can_be_built()
     {
         var report = new byte[65];
         SensorRequest.Firmware().WriteTo(report);
@@ -137,13 +137,89 @@ public class SensorProtocolTests
         Assert.Throws<ArgumentOutOfRangeException>(() => SensorRequest.Group(0));
         Assert.Throws<ArgumentOutOfRangeException>(() => SensorRequest.Group(6));
 
+        SensorRequest.WiredGroup(2).WriteTo(report);
+        Assert.Equal(0xF3, report[1]);
+        Assert.Equal(0x50, report[2]);
+        Assert.Equal(14, report[3]);
+        Assert.Equal(0x2B, report[4]);
+        Assert.Equal(0x1A, report[4 + 2 * 3]);
+        SensorRequest.WiredGroup(5).WriteTo(report);
+        Assert.Equal(12, report[3]);
+        Assert.Equal(0xE0, report[4]);
+        Assert.Equal(0, report[4 + 12 * 3]);
+        Assert.Throws<ArgumentOutOfRangeException>(() => SensorRequest.WiredGroup(0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => SensorRequest.WiredGroup(6));
+
         // A struct always has a default value; it must be refused at the only exit.
         Assert.False(default(SensorRequest).IsValid);
         Assert.Throws<InvalidOperationException>(() => default(SensorRequest).WriteTo(report));
-        Assert.Equal(0xD7, report[1]);
+        Assert.Equal(0xF3, report[1]);
 
         var commands = Enumerable.Range(1, 5).Select(g => SensorRequest.Group(g).Command)
+            .Concat(Enumerable.Range(1, 5).Select(g => SensorRequest.WiredGroup(g).Command))
             .Append(SensorRequest.Firmware().Command).Distinct().Order().ToArray();
-        Assert.Equal(new byte[] { 0x90, 0xD7 }, commands);
+        Assert.Equal(new byte[] { 0x90, 0xD7, 0xF3 }, commands);
+    }
+
+    [Fact]
+    public void Wired_1x_group_replies_round_trip_and_zero_fill_group_5_tail()
+    {
+        var raw = new ushort[SensorProtocol.SensorsPerGroup];
+        var filtered = new ushort[SensorProtocol.SensorsPerGroup];
+
+        for (var group = 1; group <= SensorRequest.GroupCount; group++)
+        {
+            var keys = SensorRequest.WiredGroupKeys(group);
+            var samples = new ushort[SensorProtocol.SensorsPerGroup];
+            for (var i = 0; i < keys.Length; i++)
+            {
+                samples[i] = (ushort)(300 + group * 10 + i);
+            }
+
+            var reply = SensorProtocol.BuildWiredGroupReply(group, samples);
+            Assert.Null(SensorProtocol.ParseWiredGroup(group, reply, raw, filtered));
+            Assert.True(SensorProtocol.IsPlausibleGroup(raw));
+            Assert.Equal(samples, raw);
+            Assert.Equal(samples, filtered);
+        }
+    }
+
+    [Fact]
+    public void Wired_1x_structural_checks_reject_bad_replies()
+    {
+        var raw = new ushort[SensorProtocol.SensorsPerGroup];
+        var filtered = new ushort[SensorProtocol.SensorsPerGroup];
+        var samples = Enumerable.Range(0, 14).Select(i => (ushort)(320 + i)).ToArray();
+        var good = SensorProtocol.BuildWiredGroupReply(2, samples);
+
+        Assert.NotNull(SensorProtocol.ParseWiredGroup(2, good[..64], raw, filtered));
+
+        var badId = (byte[])good.Clone();
+        badId[0] = 1;
+        Assert.NotNull(SensorProtocol.ParseWiredGroup(2, badId, raw, filtered));
+
+        var badStatus = (byte[])good.Clone();
+        badStatus[2] = 0xFF;
+        Assert.NotNull(SensorProtocol.ParseWiredGroup(2, badStatus, raw, filtered));
+
+        var badSubcommand = (byte[])good.Clone();
+        badSubcommand[3] = 0x51;
+        Assert.NotNull(SensorProtocol.ParseWiredGroup(2, badSubcommand, raw, filtered));
+
+        var badCount = (byte[])good.Clone();
+        badCount[4] = 13;
+        Assert.NotNull(SensorProtocol.ParseWiredGroup(2, badCount, raw, filtered));
+
+        // Group 3's reply parsed as group 2 fails on echoed key codes.
+        var shifted = SensorProtocol.BuildWiredGroupReply(3, samples);
+        Assert.NotNull(SensorProtocol.ParseWiredGroup(2, shifted, raw, filtered));
+
+        var overRange = (byte[])good.Clone();
+        overRange[7] = 0x10;
+        Assert.NotNull(SensorProtocol.ParseWiredGroup(2, overRange, raw, filtered));
+
+        var badPadding = (byte[])good.Clone();
+        badPadding[^1] = 0x5A;
+        Assert.NotNull(SensorProtocol.ParseWiredGroup(2, badPadding, raw, filtered));
     }
 }

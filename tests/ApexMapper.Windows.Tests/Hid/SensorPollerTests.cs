@@ -433,4 +433,73 @@ public class SensorPollerTests
         Assert.Throws<ArgumentOutOfRangeException>(() => PollerConfig.For([0]));
         Assert.Throws<ArgumentOutOfRangeException>(() => PollerConfig.For([6]));
     }
+
+    private static (byte[] Firmware, byte[][] Groups) Wired1xFixtures()
+    {
+        var fw = new byte[SensorProtocol.ReportLength];
+        Convert.FromHexString("009000312E31392E37").CopyTo(fw, 0);
+        var groups = new byte[SensorRequest.GroupCount][];
+        var raw = new ushort[SensorProtocol.SensorsPerGroup];
+        var filtered = new ushort[SensorProtocol.SensorsPerGroup];
+        for (var g = 1; g <= SensorRequest.GroupCount; g++)
+        {
+            Assert.Null(SensorProtocol.ParseGroup(Fixtures.RestGroup(g), raw, filtered));
+            groups[g - 1] = SensorProtocol.BuildWiredGroupReply(g, raw);
+        }
+        return (fw, groups);
+    }
+
+    private static FakeVendorStream Wired1xStream(byte[] fw, byte[][] groups)
+    {
+        var fake = new FakeVendorStream();
+        fake.OnRead = (_, command, _) =>
+        {
+            if (command == SensorRequest.FirmwareCommand)
+            {
+                return fw;
+            }
+            if (command == SensorRequest.WiredReadCommand)
+            {
+                var firstKey = fake.LastRequest[4];
+                for (var g = 1; g <= SensorRequest.GroupCount; g++)
+                {
+                    if (SensorRequest.WiredGroupKeys(g)[0] == firstKey)
+                    {
+                        return groups[g - 1];
+                    }
+                }
+            }
+            throw new InvalidOperationException($"Unexpected command 0x{command:X2}.");
+        };
+        return fake;
+    }
+
+    [Fact]
+    public void Wired_1x_firmware_polls_with_F3_50_passes_canaries_and_allocates_nothing()
+    {
+        var (fw, groups) = Wired1xFixtures();
+        var fake = Wired1xStream(fw, groups);
+        var shared = new SensorSnapshot();
+        var config = PollerConfig.For([1, 2, 3, 4, 5]);
+        using var device = new VendorInterface(fake);
+        using var poller = new SensorPoller(() => fake, shared, config);
+
+        Assert.Null(poller.VerifyFirmware(device));
+        Assert.Equal("1.19.7", poller.Firmware);
+        Assert.Null(poller.Cycle(device));
+        Assert.True(shared.WasRead(16));
+        Assert.True(shared.WasRead(60));
+
+        string? fault = null;
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 60 && fault is null; i++)
+        {
+            fault = poller.Cycle(device);
+        }
+        var after = GC.GetAllocatedBytesForCurrentThread();
+
+        Assert.Null(fault);
+        Assert.Equal(0, after - before);
+        Assert.Equal(61, poller.Cycles);
+    }
 }

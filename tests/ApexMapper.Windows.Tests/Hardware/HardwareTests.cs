@@ -64,12 +64,19 @@ public class HardwareTests
         var signatures = new Dictionary<int, GroupSignature>();
         using var device = OpenSelected(forSensorReads: true);
         var reply = new byte[SensorProtocol.ReportLength];
+        Assert.Equal(ExchangeStatus.Ok, device.Exchange(SensorRequest.Firmware(), reply));
+        Assert.Null(SensorProtocol.ParseFirmware(reply, out _));
+        var wired1x = SensorProtocol.IsWired1xFirmwareReply(reply);
         var raw = new ushort[SensorProtocol.SensorsPerGroup];
         var filtered = new ushort[SensorProtocol.SensorsPerGroup];
         foreach (var group in new[] { 2, 3 })
         {
-            Assert.Equal(ExchangeStatus.Ok, device.Exchange(SensorRequest.Group(group), reply));
-            Assert.Null(SensorProtocol.ParseGroup(reply, raw, filtered));
+            var request = wired1x ? SensorRequest.WiredGroup(group) : SensorRequest.Group(group);
+            Assert.Equal(ExchangeStatus.Ok, device.Exchange(request, reply));
+            var error = wired1x
+                ? SensorProtocol.ParseWiredGroup(group, reply, raw, filtered)
+                : SensorProtocol.ParseGroup(reply, raw, filtered);
+            Assert.Null(error);
             signatures[group] = GroupSignature.FromRest(raw);
         }
         return signatures;

@@ -13,12 +13,13 @@ and how to report a vulnerability.
   stays in memory. The log records session events, calibrations and faults, never
   typing. It names a key only in a calibration line, or in a warning that the key
   presses deeper than its calibration.
-- The keyboard's vendor interface. The app sends exactly two commands to it: a
-  firmware version query and a sensor read. Nothing else is ever written to the
-  keyboard, and the app never changes firmware or actuation settings. The sensor read
-  goes only to a tested model, or to an untested one after you agree. A model whose
-  firmware has no sensor read that anyone has found, such as the Apex Pro TKL Wireless
-  Gen 3, gets only the firmware query.
+- The keyboard's vendor interface. The app sends only read-only requests from the
+  allowlist in `SensorRequest.cs`: a firmware version query (`0x90`) and a sensor read
+  (`0xD7` on firmware 4.x, or `0xF3 0x50` on wired firmware 1.x). Nothing else is ever
+  written to the keyboard, and the app never changes firmware or actuation settings. The
+  sensor read goes only to a tested model, or to an untested one after you agree. A model
+  whose firmware has no sensor read that anyone has found, such as the Apex Pro TKL
+  Wireless Gen 3, gets only the firmware query.
 - Capture files. The sensor check for an untested model keeps the keyboard's answers
   in memory. The app writes them to a file only when you press Export a capture and
   choose where to save it, and never uploads the file. It holds the app version, the

@@ -117,14 +117,14 @@ public sealed class SensorPoller : IDisposable
     private readonly byte[] _reply = new byte[SensorProtocol.ReportLength];
     private readonly ushort[] _raw = new ushort[SensorProtocol.SensorsPerGroup];
     private readonly ushort[] _filtered = new ushort[SensorProtocol.SensorsPerGroup];
-    private readonly byte[] _firmwareBytes = new byte[SensorProtocol.ReportLength];
+    private readonly byte[] _firmwareBytes = new byte[SensorProtocol.ReportLength - 1];
     private readonly Lock _deviceLock = new();
     private readonly double _ticksPerMs = Stopwatch.Frequency / 1000d;
     private PollerConfig _config;
     private VendorInterface? _device;
     private Thread? _thread;
     private int _stop;
-    private int _firmwareLength;
+    private bool _wired1x;
     private int _state;
     private string? _faultReason;
     private CapturedReply? _rejected;
@@ -285,12 +285,16 @@ public sealed class SensorPoller : IDisposable
         for (var i = 0; i < groups.Length; i++)
         {
             var group = groups[i];
-            var status = device.Exchange(SensorRequest.Group(group), _reply);
+            var request = _wired1x ? SensorRequest.WiredGroup(group) : SensorRequest.Group(group);
+            var status = device.Exchange(request, _reply);
             if (status != ExchangeStatus.Ok)
             {
                 return Failed(device, status, group);
             }
-            if (SensorProtocol.ParseGroup(_reply, _raw, _filtered) is { } error)
+            var error = _wired1x
+                ? SensorProtocol.ParseWiredGroup(group, _reply, _raw, _filtered)
+                : SensorProtocol.ParseGroup(_reply, _raw, _filtered);
+            if (error is not null)
             {
                 return Reject(group, error);
             }
@@ -356,23 +360,7 @@ public sealed class SensorPoller : IDisposable
             : "A sensor reply failed its group signature (shifted or foreign reply).";
     }
 
-    private bool CanaryMatches()
-    {
-        var expected = _firmwareBytes.AsSpan(0, _firmwareLength);
-        var actual = _reply.AsSpan(1, _firmwareLength);
-        if (!actual.SequenceEqual(expected))
-        {
-            return false;
-        }
-        for (var i = 1 + _firmwareLength; i < _reply.Length; i++)
-        {
-            if (_reply[i] != 0)
-            {
-                return false;
-            }
-        }
-        return true;
-    }
+    private bool CanaryMatches() => _reply.AsSpan(1).SequenceEqual(_firmwareBytes);
 
     internal static string Describe(ExchangeStatus status) => status switch
     {
@@ -422,9 +410,8 @@ public sealed class SensorPoller : IDisposable
         {
             return Reject(0, error);
         }
-        var text = _reply.AsSpan(1);
-        _firmwareLength = text.IndexOf((byte)0) is var end and >= 0 ? end : text.Length;
-        text[.._firmwareLength].CopyTo(_firmwareBytes);
+        _reply.AsSpan(1).CopyTo(_firmwareBytes);
+        _wired1x = SensorProtocol.IsWired1xFirmwareReply(_reply);
         Volatile.Write(ref _firmware, version);
         return null;
     }
