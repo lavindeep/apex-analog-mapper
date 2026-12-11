@@ -53,6 +53,7 @@ public sealed class FakeVendorStream : IVendorStream
     private static readonly byte[][] GroupReplies = [.. Enumerable.Range(1, SensorRequest.GroupCount).Select(Fixtures.RestGroup)];
 
     private readonly ManualResetEventSlim _disposed = new(false);
+    private readonly byte[] _lastRequest = new byte[SensorProtocol.ReportLength];
     private byte _command;
     private byte _selector;
 
@@ -61,6 +62,9 @@ public sealed class FakeVendorStream : IVendorStream
     public int Writes { get; private set; }
 
     public bool IsDisposed => _disposed.IsSet;
+
+    /// <summary>The last 65-byte output report written to the stream.</summary>
+    public ReadOnlySpan<byte> LastRequest => _lastRequest;
 
     /// <summary>Called with the read index (0-based), command and selector. Return the reply, or null for a timeout.</summary>
     public Func<int, byte, byte, byte[]?>? OnRead { get; set; }
@@ -80,6 +84,10 @@ public sealed class FakeVendorStream : IVendorStream
     {
         ThrowIfDisposed();
         SawMalformedRequest |= count != SensorProtocol.ReportLength || buffer[offset] != 0;
+        if (count == SensorProtocol.ReportLength)
+        {
+            Array.Copy(buffer, offset, _lastRequest, 0, SensorProtocol.ReportLength);
+        }
         _command = buffer[offset + 1];
         _selector = buffer[offset + 2];
         Writes++;

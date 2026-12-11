@@ -80,6 +80,98 @@ public static class SensorProtocol
         text.Length is >= 3 and <= 16 && text.Contains('.') && text.All(c => char.IsAsciiDigit(c) || c == '.') && !text.StartsWith('.') && !text.EndsWith('.');
 
     /// <summary>
+    /// True when a firmware reply leads with the 0x90 command echo and a zero status
+    /// byte, which identifies wired 1.x firmware (uses 0xF3 0x50 sensor reads instead of 0xD7).
+    /// </summary>
+    public static bool IsWired1xFirmwareReply(ReadOnlySpan<byte> reply) =>
+        reply.Length == ReportLength
+        && reply[0] == 0
+        && reply[1] == SensorRequest.FirmwareCommand
+        && reply[2] == 0;
+
+    /// <summary>
+    /// Parses a wired 1.x (0xF3 0x50) group reply into fourteen raw and filtered samples.
+    /// Reply layout (65 bytes): byte 0 is report id 0; bytes 1..4 are 0xF3, 0x00 (status),
+    /// 0x50, and key count N; followed by N triples of (HID usage code, uint16 LE sample);
+    /// trailing bytes must be zero. Group 5 has twelve keys; slots 12 and 13 are set to 0.
+    /// </summary>
+    public static string? ParseWiredGroup(int group, ReadOnlySpan<byte> reply, Span<ushort> raw, Span<ushort> filtered)
+    {
+        if (raw.Length < SensorsPerGroup || filtered.Length < SensorsPerGroup)
+        {
+            throw new ArgumentException("Output spans must hold fourteen samples.");
+        }
+        var keys = SensorRequest.WiredGroupKeys(group);
+        if (reply.Length != ReportLength)
+        {
+            return $"Expected a {ReportLength}-byte reply, got {reply.Length}.";
+        }
+        if (reply[0] != 0)
+        {
+            return "Reply report id was not zero.";
+        }
+        if (reply[1] != SensorRequest.WiredReadCommand || reply[2] != 0 || reply[3] != SensorRequest.WiredAdcSubcommand)
+        {
+            return "Reply header did not match the wired sensor read.";
+        }
+        if (reply[4] != keys.Length)
+        {
+            return $"Expected {keys.Length} key samples in reply, got {reply[4]}.";
+        }
+        var payloadEnd = 5 + keys.Length * 3;
+        for (var i = payloadEnd; i < ReportLength; i++)
+        {
+            if (reply[i] != 0)
+            {
+                return "Reply padding was not zero.";
+            }
+        }
+        for (var i = 0; i < keys.Length; i++)
+        {
+            var offset = 5 + i * 3;
+            if (reply[offset] != keys[i])
+            {
+                return "Reply key code did not match the requested group.";
+            }
+            var sample = BinaryPrimitives.ReadUInt16LittleEndian(reply.Slice(offset + 1, 2));
+            if (sample > MaxCount)
+            {
+                return "A sample exceeded the 12-bit range.";
+            }
+            raw[i] = sample;
+            filtered[i] = sample;
+        }
+        for (var i = keys.Length; i < SensorsPerGroup; i++)
+        {
+            raw[i] = 0;
+            filtered[i] = 0;
+        }
+        return null;
+    }
+
+    /// <summary>A wired 1.x (0xF3 0x50) group reply rebuilt from samples: the inverse of <see cref="ParseWiredGroup"/>.</summary>
+    public static byte[] BuildWiredGroupReply(int group, ReadOnlySpan<ushort> samples)
+    {
+        var keys = SensorRequest.WiredGroupKeys(group);
+        if (samples.Length < keys.Length)
+        {
+            throw new ArgumentException($"Expected at least {keys.Length} samples for group {group}.", nameof(samples));
+        }
+        var reply = new byte[ReportLength];
+        reply[1] = SensorRequest.WiredReadCommand;
+        reply[2] = 0;
+        reply[3] = SensorRequest.WiredAdcSubcommand;
+        reply[4] = (byte)keys.Length;
+        for (var i = 0; i < keys.Length; i++)
+        {
+            var offset = 5 + i * 3;
+            reply[offset] = keys[i];
+            BinaryPrimitives.WriteUInt16LittleEndian(reply.AsSpan(offset + 1, 2), samples[i]);
+        }
+        return reply;
+    }
+
+    /// <summary>
     /// Parses a group reply into fourteen raw and fourteen filtered samples. Returns an
     /// error, or null on success. Structural only; see the plausibility checks below.
     /// </summary>

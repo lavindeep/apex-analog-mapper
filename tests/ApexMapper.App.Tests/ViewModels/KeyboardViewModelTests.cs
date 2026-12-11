@@ -470,10 +470,8 @@ public sealed class KeyboardViewModelTests : IDisposable
     }
 
     [Theory]
-    [InlineData(0x1628)]
     [InlineData(0x1630)]
     [InlineData(0x1632)]
-    [InlineData(0x1642)]
     [InlineData(0x1644)]
     [InlineData(0x1646)]
     public void An_unsupported_board_says_so_and_is_never_asked_for_its_sensors_even_with_earlier_consent(int productId)
