@@ -98,8 +98,8 @@
             </ComboBox>
             <ui:Button Grid.Column="1" Margin="{StaticResource BesideField}" Style="{StaticResource SecondaryButton}" Content="Edit profiles" Command="{Binding OpenProfile}" />
           </Grid>
-          <ui:TextBlock Style="{StaticResource Caption}" Margin="{StaticResource AboveCaption}" Text="{Binding Profile.SwitchHint}" views:Live.Text="{Binding Profile.SwitchHint}"
-                        Visibility="{Binding Profile.SwitchHint, Converter={StaticResource ShowWhenPresent}}" />
+          <ui:TextBlock Style="{StaticResource Caption}" Margin="{StaticResource AboveCaption}" Text="{Binding Profile.HomeHint}" views:Live.Text="{Binding Profile.HomeHint}"
+                        Visibility="{Binding Profile.HomeHint, Converter={StaticResource ShowWhenPresent}}" />
         </StackPanel>
 
         <Border Grid.Row="1" Grid.ColumnSpan="3" Style="{StaticResource Divider}" Margin="0,16,0,0" />
@@ -122,10 +122,10 @@
           </Grid.ColumnDefinitions>
           <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
             <ui:TextBlock Style="{StaticResource FieldLabel}" Margin="0" Text="Calibration" />
-            <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding Calibration.Summary}" views:Live.Text="{Binding Calibration.Summary}" />
+            <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding Calibration.HomeSummary}" views:Live.Text="{Binding Calibration.HomeSummary}" />
           </StackPanel>
           <ui:Button Grid.Column="1" Style="{StaticResource SecondaryButton}" Content="Calibrate" Command="{Binding OpenCalibration}"
-                     AutomationProperties.Name="Calibrate keys" AutomationProperties.HelpText="{Binding Calibration.Summary}" />
+                     AutomationProperties.Name="Calibrate keys" AutomationProperties.HelpText="{Binding Calibration.HomeSummary}" />
         </Grid>
       </Grid>
     </Border>

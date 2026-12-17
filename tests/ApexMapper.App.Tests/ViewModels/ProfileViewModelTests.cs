@@ -166,7 +166,9 @@ public sealed class ProfileViewModelTests : IDisposable
         var profile = Create();
         _h.Workspace.RunningProfileText = ProfileJson.Serialize(_h.Workspace.ActiveProfile!);
         _h.Workspace.Session = SessionState.Running;
+        Assert.Null(profile.HomeHint);
         profile.Name = "Forza edited!";
+        Assert.Equal("Save or discard to switch profiles", profile.HomeHint);
         Assert.Equal(new Notice(Severity.Warning, "Saving stops mapping", "Press Start on Home to resume"), profile.SaveWarning);
         // Putting the running settings back means the save leaves mapping alone.
         profile.Name = "Forza";
@@ -187,7 +189,7 @@ public sealed class ProfileViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task Edits_the_profile_check_would_refuse_are_named_in_the_card_s_words()
+    public async Task Save_points_to_the_invalid_binding_and_leaves_the_fix_in_the_editor()
     {
         var profile = Create();
         var w = RowOf(profile, DefaultProfiles.Key.W);
@@ -195,8 +197,9 @@ public sealed class ProfileViewModelTests : IDisposable
         w.Deadzone = 0.5;
         w.Saturation = 0.4;
         await profile.SaveAsync();
-        Assert.Equal(new Notice(Severity.Error, "Invalid dead zone for W", "End the dead zone before full output"), profile.Message);
-        Assert.Equal("End the dead zone before full output", w.DeadzoneProblem?.Title);
+        Assert.Equal(new Notice(Severity.Error, "Fix W to save"), profile.Message);
+        Assert.Equal("Fix W to save", profile.ToolbarHint);
+        Assert.Equal(new Notice(Severity.Error, "End the dead zone before full output", "Lower the dead zone or raise full output"), w.DeadzoneProblem);
 
         profile.Name = " ";
         Assert.Equal(new Notice(Severity.Error, "Enter a profile name"), profile.Message);

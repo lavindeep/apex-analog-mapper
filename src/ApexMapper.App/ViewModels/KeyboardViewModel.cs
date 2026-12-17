@@ -161,8 +161,8 @@ public sealed class KeyboardViewModel : ObservableObject
     /// <summary>The card header: the chosen board, or why there is none.</summary>
     public string Summary => _selected?.Name ?? (_boards.Count == 0 ? "Not plugged in" : "No keyboard chosen");
 
-    /// <summary>The home page's line: the chosen board and whether it is tested, or why there is none. A passed check counts only for the board and firmware it ran on.</summary>
-    public string Description => _selected is not { } board ? Summary
+    /// <summary>Home shows the chosen model and its test status, or how many keyboards are connected. A passed check counts only for the board and firmware it ran on.</summary>
+    public string Description => _selected is not { } board ? $"{_boards.Count} connected"
         : $"{board.Name} · {(!IsUnverified ? board.Detail
             : CheckPassed ? "Sensor check passed"
             : NeedsConsent ? "Not tested yet · Review risk"

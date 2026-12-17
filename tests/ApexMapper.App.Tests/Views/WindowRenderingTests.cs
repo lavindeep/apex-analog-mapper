@@ -435,6 +435,18 @@ public sealed class WindowRenderingTests
             main.Profile.Save.Execute(null);
             return Task.CompletedTask;
         }, Narrow: true),
+        new("dead-zone-past-full-speed", Ready, (main, h) =>
+        {
+            main.Page = Page.Profile;
+            var row = main.Profile.Rows.First(r => r.Target == PadTarget.LeftStickX);
+            main.Profile.SelectedRow = row;
+            row.Preset = ResponsePreset.Custom;
+            row.Mode = AxisMode.Rate;
+            row.Saturation = row.Deadzone = 0.4;
+            h.Sensor.Reading = FakeSensor.AtRest();
+            main.Profile.Tick();
+            return Task.CompletedTask;
+        }),
         new("add-binding", _ => { }, (main, _) =>
         {
             main.Page = Page.Profile;
@@ -592,11 +604,21 @@ public sealed class WindowRenderingTests
                     Settle(folder is null ? BindingsMs : AnimationsMs);
                 }
                 if ((scenario.Name, page) is ("ready", _) or ("mapping", Page.Home)
-                    or ("custom-response" or "custom-stick-rate" or "profile-edited-while-mapping", Page.Profile)
+                    or ("custom-response" or "custom-stick-rate" or "dead-zone-past-full" or "profile-edited-while-mapping", Page.Profile)
                     or ("calibration-released", Page.Calibration) or ("untested-board", Page.Keyboard)
                     or ("update-available", Page.Home or Page.Settings))
                 {
                     Resize(window, scenario.Name, page, theme, folder);
+                }
+                if (scenario.Name == "dead-zone-past-full" && page == Page.Profile)
+                {
+                    Settle(BindingsMs);
+                    var slider = Descendants<System.Windows.Controls.Slider>(window).Single(s => AutomationProperties.GetName(s) == "Dead zone");
+                    var before = slider.TranslatePoint(default, window);
+                    main.Profile.SelectedRow!.Deadzone = 0.1;
+                    window.UpdateLayout();
+                    Assert.Null(main.Profile.Message);
+                    Assert.Equal(before, slider.TranslatePoint(default, window));
                 }
             }
         }

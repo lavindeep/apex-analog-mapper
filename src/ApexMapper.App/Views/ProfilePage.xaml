@@ -79,7 +79,7 @@
                     <ColumnDefinition Width="Auto" />
                   </Grid.ColumnDefinitions>
                   <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource Keys}" />
-                  <ui:TextBlock Grid.Column="1" Style="{StaticResource Body}" VerticalAlignment="Center" Text="{Binding TargetText}" />
+                  <ui:TextBlock Grid.Column="1" Style="{StaticResource Body}" VerticalAlignment="Center" Text="{Binding TargetText}" views:Live.Text="{Binding TargetText}" />
                   <Border Grid.Column="2" Margin="4,0,0,0" Padding="8,2" CornerRadius="{StaticResource ControlCornerRadius}"
                           VerticalAlignment="Center" Background="{DynamicResource SubtleFillColorSecondaryBrush}"
                           Visibility="{Binding CustomTag, Converter={StaticResource ShowWhenPresent}}">
@@ -102,10 +102,8 @@
         <Border x:Name="Editor" Style="{StaticResource Panel}" Padding="16,12,16,16" Visibility="{Binding SelectedRow, Converter={StaticResource ShowWhenPresent}}">
           <StackPanel DataContext="{Binding SelectedRow}" IsEnabled="{Binding DataContext.CanEdit, ElementName=Root, FallbackValue=False}">
             <WrapPanel>
-              <StackPanel Orientation="Horizontal" Margin="0,0,16,0" MinHeight="{StaticResource ControlHeight}">
-                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource Keys}" MaxWidth="140" VerticalAlignment="Center" />
-                <ui:TextBlock Style="{StaticResource SectionTitle}" Margin="4,0,0,0" Text="{Binding TargetText}" views:Live.Text="{Binding TargetText}" VerticalAlignment="Center" />
-              </StackPanel>
+              <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource Keys}" MaxWidth="140"
+                                Margin="0,0,8,0" MinHeight="{StaticResource ControlHeight}" VerticalAlignment="Center" />
               <WrapPanel Margin="0,0,-8,-8">
                 <ui:Button Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Content="{Binding ChangeNegativeKeyText}"
                            ToolTip="{Binding NegativeKeyHint}" AutomationProperties.HelpText="{Binding NegativeKeyHint}" Command="{Binding DataContext.CaptureNegativeKey, ElementName=Root}"
@@ -132,79 +130,80 @@
             </Grid>
 
             <StackPanel Visibility="{Binding ShapesOutput, Converter={StaticResource ShowWhenTrue}}">
-              <!-- Keep the sliders under the pointer when the two limits cross. -->
-              <Grid>
-                <StackPanel>
-                  <StackPanel.Style>
-                    <Style TargetType="StackPanel">
-                      <Setter Property="Visibility" Value="Hidden" />
-                      <Style.Triggers>
-                        <DataTrigger Binding="{Binding DeadzoneProblem}" Value="{x:Null}">
-                          <Setter Property="Visibility" Value="Visible" />
-                        </DataTrigger>
-                      </Style.Triggers>
-                    </Style>
-                  </StackPanel.Style>
-                  <Grid Margin="0,16,4,8">
-                    <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="Auto" />
-                      <ColumnDefinition />
-                    </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                      <RowDefinition Height="Auto" />
-                      <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-                    <ui:TextBlock Style="{StaticResource Caption}" Text="100%" Margin="0,-4,8,0" VerticalAlignment="Top" />
-                    <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding OutputName}" VerticalAlignment="Center" HorizontalAlignment="Center">
-                      <ui:TextBlock.LayoutTransform>
-                        <RotateTransform Angle="-90" />
-                      </ui:TextBlock.LayoutTransform>
-                    </ui:TextBlock>
-                    <ui:TextBlock Grid.Row="1" Style="{StaticResource Caption}" HorizontalAlignment="Right" Margin="0,4,8,0" Text="0" />
-                    <Grid Grid.Row="1" Grid.Column="1" Margin="0,4,0,0">
-                      <ui:TextBlock Style="{StaticResource Caption}" HorizontalAlignment="Center" Text="Key depth" />
-                      <ui:TextBlock Style="{StaticResource Caption}" HorizontalAlignment="Right" Text="100%" />
-                    </Grid>
-                    <UserControl Grid.Column="1" Focusable="False" AutomationProperties.Name="{Binding GraphName}">
-                      <Viewbox Stretch="Fill" Height="{x:Static vm:ProfileViewModel.PreviewHeight}">
-                        <Canvas Width="{x:Static vm:ProfileViewModel.PreviewWidth}" Height="{x:Static vm:ProfileViewModel.PreviewHeight}">
-                          <Path Data="M0,0 H440 M0,40 H440 M0,80 H440 M0,120 H440 M110,0 V160 M220,0 V160 M330,0 V160 M440,0 V160"
-                                Stroke="{DynamicResource ControlStrokeColorDefaultBrush}" />
-                          <Path Data="M0,0 V160 H440" Stroke="{DynamicResource ControlStrongStrokeColorDefaultBrush}" />
-                          <Polyline Points="{Binding DataContext.Curve, ElementName=Root}" Stroke="{DynamicResource AccentTextFillColorPrimaryBrush}"
-                                    StrokeThickness="2.5" StrokeLineJoin="Round" />
-                          <Ellipse Width="12" Height="12" Margin="-6,-6,0,0" Fill="{DynamicResource TextFillColorPrimaryBrush}"
-                                   Stroke="{DynamicResource LayerFillColorDefaultBrush}" StrokeThickness="2"
-                                   Canvas.Left="{Binding DataContext.Marker.X, ElementName=Root, FallbackValue=0}"
-                                   Canvas.Top="{Binding DataContext.Marker.Y, ElementName=Root, FallbackValue=0}"
-                                   Visibility="{Binding DataContext.Marker, ElementName=Root, Converter={StaticResource ShowWhenPresent}}" />
-                        </Canvas>
-                      </Viewbox>
-                    </UserControl>
-                  </Grid>
-
-                  <StackPanel DataContext="{Binding ElementName=Root, Path=DataContext}">
-                    <UserControl Focusable="False" AutomationProperties.Name="{Binding PreviewText, TargetNullValue=''}"
-                                 Visibility="{Binding Preview, Converter={StaticResource ShowWhenPresent}}">
-                      <StackPanel Orientation="Horizontal">
-                        <StackPanel Margin="0,0,32,0">
-                          <ui:TextBlock Style="{StaticResource Caption}" Text="Key depth" />
-                          <ui:TextBlock Style="{StaticResource Stat}" Text="{Binding Preview.Depth, StringFormat=P0}" />
-                        </StackPanel>
-                        <StackPanel>
-                          <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding SelectedRow.OutputName}" />
-                          <ui:TextBlock Style="{StaticResource Stat}" Text="{Binding Preview.Output, StringFormat=P0}" />
-                        </StackPanel>
-                      </StackPanel>
-                    </UserControl>
-                    <StackPanel Visibility="{Binding Preview, Converter={StaticResource ShowWhenAbsent}}">
-                      <ui:TextBlock Style="{StaticResource Body}" Text="{Binding PreviewText}" Visibility="{Binding PreviewText, Converter={StaticResource ShowWhenPresent}}" />
-                    </StackPanel>
-                    <ContentControl Style="{StaticResource MessageRow}" Content="{Binding PreviewNote}" Margin="{StaticResource AboveCaption}" />
-                  </StackPanel>
-                </StackPanel>
-                <ContentControl Style="{StaticResource MessageRow}" Content="{Binding DeadzoneProblem}" />
+              <Grid Margin="0,16,4,8">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <ui:TextBlock Style="{StaticResource Caption}" Text="100%" Margin="0,-4,8,0" VerticalAlignment="Top" />
+                <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding OutputName}" VerticalAlignment="Center" HorizontalAlignment="Center">
+                  <ui:TextBlock.LayoutTransform>
+                    <RotateTransform Angle="-90" />
+                  </ui:TextBlock.LayoutTransform>
+                </ui:TextBlock>
+                <ui:TextBlock Grid.Row="1" Style="{StaticResource Caption}" HorizontalAlignment="Right" Margin="0,4,8,0" Text="0" />
+                <Grid Grid.Row="1" Grid.Column="1" Margin="0,4,0,0">
+                  <ui:TextBlock Style="{StaticResource Caption}" HorizontalAlignment="Center" Text="Key depth" />
+                  <ui:TextBlock Style="{StaticResource Caption}" HorizontalAlignment="Right" Text="100%" />
+                </Grid>
+                <UserControl Grid.Column="1" Focusable="False" AutomationProperties.Name="{Binding GraphName}">
+                  <Viewbox Stretch="Fill" Height="{x:Static vm:ProfileViewModel.PreviewHeight}">
+                    <Canvas Width="{x:Static vm:ProfileViewModel.PreviewWidth}" Height="{x:Static vm:ProfileViewModel.PreviewHeight}">
+                      <Path Data="M0,0 H440 V160" Stroke="{DynamicResource ControlStrokeColorDefaultBrush}" />
+                      <Path Data="M0,0 V160 H440" Stroke="{DynamicResource ControlStrongStrokeColorDefaultBrush}" />
+                      <Canvas Visibility="{Binding DeadzoneProblem, Converter={StaticResource ShowWhenAbsent}}">
+                        <Path Data="M0,40 H440 M0,80 H440 M0,120 H440 M110,0 V160 M220,0 V160 M330,0 V160"
+                              Stroke="{DynamicResource ControlStrokeColorDefaultBrush}" />
+                        <Polyline Points="{Binding DataContext.Curve, ElementName=Root}" Stroke="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                  StrokeThickness="2.5" StrokeLineJoin="Round" />
+                        <Ellipse Width="12" Height="12" Margin="-6,-6,0,0" Fill="{DynamicResource TextFillColorPrimaryBrush}"
+                                 Stroke="{DynamicResource LayerFillColorDefaultBrush}" StrokeThickness="2"
+                                 Canvas.Left="{Binding DataContext.Marker.X, ElementName=Root, FallbackValue=0}"
+                                 Canvas.Top="{Binding DataContext.Marker.Y, ElementName=Root, FallbackValue=0}"
+                                 Visibility="{Binding DataContext.Marker, ElementName=Root, Converter={StaticResource ShowWhenPresent}}" />
+                      </Canvas>
+                    </Canvas>
+                  </Viewbox>
+                </UserControl>
+                <ContentControl Grid.Column="1" Style="{StaticResource MessageRow}" HorizontalAlignment="Center"
+                                Margin="16" Content="{Binding DeadzoneProblem}" />
               </Grid>
+              <!-- Reserve the live readings' space so the sliders stay under the pointer. -->
+              <StackPanel>
+                <StackPanel.Style>
+                  <Style TargetType="StackPanel">
+                    <Setter Property="Visibility" Value="Hidden" />
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding DeadzoneProblem}" Value="{x:Null}">
+                        <Setter Property="Visibility" Value="Visible" />
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </StackPanel.Style>
+                <StackPanel DataContext="{Binding ElementName=Root, Path=DataContext}">
+                  <UserControl Focusable="False" AutomationProperties.Name="{Binding PreviewText, TargetNullValue=''}"
+                               Visibility="{Binding Preview, Converter={StaticResource ShowWhenPresent}}">
+                    <StackPanel Orientation="Horizontal">
+                      <StackPanel Margin="0,0,32,0">
+                        <ui:TextBlock Style="{StaticResource Caption}" Text="Key depth" />
+                        <ui:TextBlock Style="{StaticResource Stat}" Text="{Binding Preview.Depth, StringFormat=P0}" />
+                      </StackPanel>
+                      <StackPanel>
+                        <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding SelectedRow.OutputName}" />
+                        <ui:TextBlock Style="{StaticResource Stat}" Text="{Binding Preview.Output, StringFormat=P0}" />
+                      </StackPanel>
+                    </StackPanel>
+                  </UserControl>
+                  <StackPanel Visibility="{Binding Preview, Converter={StaticResource ShowWhenAbsent}}">
+                    <ui:TextBlock Style="{StaticResource Body}" Text="{Binding PreviewText}" Visibility="{Binding PreviewText, Converter={StaticResource ShowWhenPresent}}" />
+                  </StackPanel>
+                  <ContentControl Style="{StaticResource MessageRow}" Content="{Binding PreviewNote}" Margin="{StaticResource AboveCaption}" />
+                </StackPanel>
+              </StackPanel>
               <StackPanel Visibility="{Binding IsCustom, Converter={StaticResource ShowWhenAbsent}}">
                 <ui:TextBlock Style="{StaticResource Body}" Text="{Binding PresetText}" views:Live.Text="{Binding PresetText}" />
                 <ui:TextBlock Style="{StaticResource Caption}" Margin="{StaticResource AboveCaption}" Text="Choose Custom to tune the curve with live readings" />

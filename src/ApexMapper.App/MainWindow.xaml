@@ -122,11 +122,22 @@
                          Visibility="{Binding CanDelete, Converter={StaticResource ShowWhenTrue}}" />
             </StackPanel>
           </Grid>
-          <ui:TextBlock Margin="{StaticResource AboveCaption}" Style="{StaticResource Caption}" Text="{Binding ToolbarHint}" views:Live.Text="{Binding ToolbarHint}"
-                        Visibility="{Binding ToolbarHint, Converter={StaticResource ShowWhenPresent}}" />
+          <ui:TextBlock Margin="{StaticResource AboveCaption}" Text="{Binding ToolbarHint}" views:Live.Text="{Binding ToolbarHint}"
+                        Visibility="{Binding ToolbarHint, Converter={StaticResource ShowWhenPresent}}">
+            <ui:TextBlock.Style>
+              <Style TargetType="ui:TextBlock" BasedOn="{StaticResource Caption}">
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding Message.Severity}" Value="{x:Static vm:Severity.Error}">
+                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </ui:TextBlock.Style>
+          </ui:TextBlock>
           <ContentControl Style="{StaticResource DividedMessage}" Content="{Binding SaveWarning}" />
           <ContentControl Style="{StaticResource DividedMessage}" Content="{Binding Problem}" />
-          <ContentControl Style="{StaticResource DividedMessage}" Content="{Binding Message}" />
+          <ContentControl Style="{StaticResource DividedMessage}" Content="{Binding Message}"
+                          Visibility="{Binding Message.Detail, Converter={StaticResource ShowWhenPresent}, FallbackValue=Collapsed}" />
         </StackPanel>
       </Border>
     </Grid>

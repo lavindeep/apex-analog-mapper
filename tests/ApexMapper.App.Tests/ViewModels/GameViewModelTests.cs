@@ -53,7 +53,7 @@ public sealed class GameViewModelTests : IDisposable
 
         _h.Workspace.Session = SessionState.Running;
         Assert.False(game.CanChoose);
-        Assert.Equal("Stop mapping to change games", game.RowText);
+        Assert.Equal("Stop mapping to change the game or profile", game.RowText);
         Assert.False(game.Refresh.CanExecute(null));
     }
 
@@ -68,7 +68,7 @@ public sealed class GameViewModelTests : IDisposable
         var game = Create(null);
         Assert.Null(game.Selected);
         Assert.Null(game.Hint);
-        Assert.Equal("Game missing? Launch it and refresh.", game.RowText);
+        Assert.Equal("Game missing? Press Refresh.", game.RowText);
 
         game.Selected = game.Games[0];
 

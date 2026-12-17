@@ -55,6 +55,7 @@ public sealed class KeyboardViewModelTests : IDisposable
         var keyboard = Create();
 
         Assert.Equal("Not plugged in", keyboard.Summary);
+        Assert.Equal("0 connected", keyboard.Description);
         Assert.Equal("Plug in your Apex Pro", keyboard.Missing);
         Assert.True(keyboard.NoBoards);
         Assert.Empty(_h.FirmwareRequests);
@@ -67,6 +68,7 @@ public sealed class KeyboardViewModelTests : IDisposable
         var keyboard = Create();
         Assert.Null(keyboard.Selected);
         Assert.Equal("No keyboard chosen", keyboard.Summary);
+        Assert.Equal("2 connected", keyboard.Description);
         Assert.Equal("Choose one of the connected keyboards", keyboard.Missing);
         Assert.Null(_h.Workspace.Board);
         var raised = new List<string?>();

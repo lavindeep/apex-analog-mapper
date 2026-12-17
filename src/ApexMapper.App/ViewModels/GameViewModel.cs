@@ -87,8 +87,8 @@ public sealed class GameViewModel : ObservableObject
     };
 
     /// <summary>How to choose a game or unlock the list.</summary>
-    public string? RowText => !CanChoose ? "Stop mapping to change games"
-        : _selected is null ? "Game missing? Launch it and refresh."
+    public string? RowText => !CanChoose ? "Stop mapping to change the game or profile"
+        : _selected is null ? "Game missing? Press Refresh."
         : null;
 
     /// <summary>

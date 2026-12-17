@@ -77,6 +77,7 @@ public sealed class CalibrationViewModelTests : IDisposable
         _h.Boards.Clear();
         _h.Keyboards.Refresh();
         Assert.Equal("No keyboard plugged in", calibration.Summary);
+        Assert.Equal("Unavailable", calibration.HomeSummary);
         _h.Workspace.ReadingFirmware = true;
         Assert.Equal(("Reading the keyboard's firmware", false), (calibration.Summary, calibration.BlockerOpensKeyboard));
         _h.Workspace.ReadingFirmware = false;
@@ -276,7 +277,7 @@ public sealed class CalibrationViewModelTests : IDisposable
         var calibration = Open();
 
         Assert.Equal("Saved · Released 850 · Fully pressed 4095", W(calibration).Status);
-        Assert.Equal(new Notice(Severity.Info, "W reaches full output early", "This is normal for this sensor"), W(calibration).ReadingNotice);
+        Assert.Equal(new Notice(Severity.Info, "The sensor reached its limit. No action needed."), W(calibration).ReadingNotice);
         var s = calibration.Rows.Single(r => r.Name == "S");
         Assert.Equal(("Full output early", "Not calibrated", ""), (W(calibration).StateText, s.StateText, s.Status));
     }
@@ -467,6 +468,8 @@ public sealed class CalibrationViewModelTests : IDisposable
         var calibration = Open();
 
         Assert.NotNull(W(calibration).Stored);
+        Assert.Equal("Other firmware", W(calibration).StateText);
+        Assert.Equal("Saved · Released 850 · Fully pressed 3900", W(calibration).Status);
         Assert.Equal(new Notice(Severity.Warning, "Mapping uses readings from other firmware for W", "Finish uncalibrated keys first. Use Set released to check the saved readings."), calibration.Problem);
         Assert.Equal("1 of 4 keys calibrated", calibration.Summary);
         Assert.Equal(DefaultProfiles.Key.S, calibration.Rows.Single(r => r.IsExpanded).Key);

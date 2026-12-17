@@ -183,8 +183,8 @@ public sealed class CalibrationRowViewModel : ObservableObject
     public string StatusText => _status.Length > 0 ? _status : "No saved readings";
 
     public Notice? ReadingNotice => Stored is null ? null
-        : Learned is not null ? new(Severity.Warning, "Sensor changed", $"Repeat both steps for {Name}")
-        : IsCalibrated && Stored.IsClipping ? new(Severity.Info, $"{Name} reaches full output early", "This is normal for this sensor")
+        : Learned is not null ? new(Severity.Warning, $"Repeat both steps for {Name}")
+        : IsCalibrated && Stored.IsClipping ? new(Severity.Info, "The sensor reached its limit. No action needed.")
         : null;
 
     /// <summary>The reading now, which is also what to watch while a step runs.</summary>
@@ -444,6 +444,9 @@ public sealed class CalibrationViewModel : ObservableObject
             return calibration?.Problem is { } error ? new(Severity.Warning, "Calibration file problem", Wording.Hint(error)) : null;
         }
     }
+
+    // Home already explains the keyboard blocker above the setup rows.
+    public string HomeSummary => _workspace.Board is { CanReadSensors: true } ? Summary : "Unavailable";
 
     // Counts every key with saved readings, since mapping drives with them, so the count agrees with the keys Home asks to calibrate.
     public string Summary
@@ -839,6 +842,7 @@ public sealed class CalibrationViewModel : ObservableObject
         }
         RefreshSelection();
         Raise(nameof(Summary));
+        Raise(nameof(HomeSummary));
         Raise(nameof(Problem));
         Raise(nameof(Blocker));
         Raise(nameof(BlockerMessage));
@@ -865,10 +869,10 @@ public sealed class CalibrationViewModel : ObservableObject
             : again ? "Other firmware"
             : row.Stored.IsClipping ? "Full output early" : "Calibrated";
         row.Status = row.Stored is not { } stored || row.Learned is not null ? ""
-            : calibration!.FromOtherFirmware.Contains(row.Key) ? $"Other firmware · Released {stored.Rest} · Fully pressed {stored.FullPress}"
             : $"Saved · Released {stored.Rest} · Fully pressed {stored.FullPress}";
         row.RefreshAll();
         Raise(nameof(Summary));
+        Raise(nameof(HomeSummary));
         Raise(nameof(Problem));
         Raise(nameof(KeysNote));
     }

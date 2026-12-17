@@ -137,6 +137,9 @@ public sealed class ProfileViewModel : ObservableObject
     /// <summary>Why the profile list is locked, or null.</summary>
     public string? SwitchHint => SwitchBlocker is { } blocker ? $"{blocker} to switch profiles" : null;
 
+    // The game hint on Home already covers both pickers while mapping.
+    public string? HomeHint => _dirty ? "Save or discard to switch profiles" : null;
+
     public string NewHint => SwitchBlocker is { } blocker ? $"{blocker} to create a profile" : "Create a profile with default bindings";
 
     public string ResetHint => _dirty ? "Save or discard to reset bindings"
@@ -158,7 +161,13 @@ public sealed class ProfileViewModel : ObservableObject
         ? new(Severity.Warning, "Saving stops mapping", "Press Start on Home to resume")
         : null;
 
-    public string? ToolbarHint => SaveWarning is null ? SwitchHint : null;
+    // A one-line error replaces the hint so correcting a slider doesn't move the editor.
+    public string? ToolbarHint => Message switch
+    {
+        { Detail: null } message => message.Title,
+        null when SaveWarning is null => SwitchHint,
+        _ => null,
+    };
 
     public Notice? Problem => _selected?.Problem is { } problem ? new(Severity.Warning, "Profile file problem", Wording.Hint(problem)) : null;
 
@@ -209,7 +218,13 @@ public sealed class ProfileViewModel : ObservableObject
     public Notice? Message
     {
         get => _message;
-        private set => Set(ref _message, value);
+        private set
+        {
+            if (Set(ref _message, value))
+            {
+                Raise(nameof(ToolbarHint));
+            }
+        }
     }
 
     /// <summary>While capturing: which key to press, or why the last one was refused.</summary>
@@ -604,7 +619,7 @@ public sealed class ProfileViewModel : ObservableObject
         }
         if (Rows.FirstOrDefault(r => r.DeadzoneProblem is not null) is { } row)
         {
-            return new(Severity.Error, $"Invalid dead zone for {row.KeysText}", row.DeadzoneProblem!.Title);
+            return new(Severity.Error, $"Fix {row.KeysText} to save");
         }
         return null;
     }
@@ -790,6 +805,7 @@ public sealed class ProfileViewModel : ObservableObject
         if (Set(ref _dirty, dirty, nameof(IsDirty)))
         {
             _workspace.ProfileUnsaved = dirty;
+            Raise(nameof(HomeHint));
             Raise(nameof(CanSwitch));
             Raise(nameof(SwitchHint));
             Raise(nameof(NewHint));
