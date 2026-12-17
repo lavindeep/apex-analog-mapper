@@ -645,12 +645,12 @@ public sealed class WindowRenderingTests
             scroller.ScrollToTop();
             Settle(BindingsMs);
             var where = $"{scenario}-{size.Width}x{size.Height}";
-            // A small monitor can limit even an offscreen window. Lay out the complete client area at the requested size.
+            // A small monitor can limit even an offscreen window. Lay out the complete client area at the requested size,
+            // without UpdateLayout, which would rerun the window's own pass and shrink it back to the monitor.
             if (root.RenderSize != size)
             {
                 root.Measure(size);
                 root.Arrange(new Rect(size));
-                root.UpdateLayout();
             }
             Assert.Equal(size, root.RenderSize);
             Assert.True(scroller.ScrollableWidth == 0 && scroller.ViewportHeight > 0, where);
