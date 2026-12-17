@@ -229,42 +229,47 @@ public class HookPolicyTests
         Assert.True(policy.Decide(W, true, false, true));
     }
 
-    /// <summary>Decide on one thread against ForegroundLost on another: no exception, no torn state, every key-up matched.</summary>
+    /// <summary>Race each key-up against focus loss, then check the slot before the next press.</summary>
     [Fact]
     public void Decide_and_foreground_loss_race_without_corrupting_the_slot_state()
     {
+        const int presses = 256;
         var policy = Policy();
-        using var stop = new CancellationTokenSource(300);
-        var loser = new Thread(() =>
+        using var race = new Barrier(2);
+        var tracker = new Thread(() =>
         {
-            while (!stop.IsCancellationRequested)
+            for (var i = 0; i < presses; i++)
             {
+                race.SignalAndWait();
                 policy.ForegroundLost();
+                race.SignalAndWait();
             }
         });
-        loser.Start();
+        tracker.Start();
 
-        var swallowedDowns = 0;
+        var cancel = TestContext.Current.CancellationToken;
         var swallowedUps = 0;
-        var presses = 0;
-        while (!stop.IsCancellationRequested)
+        try
         {
-            if (policy.Decide(W, true, false, true))
+            for (var i = 0; i < presses; i++)
             {
-                swallowedDowns++;
+                Assert.True(policy.Decide(W, true, false, true));
+                race.SignalAndWait(cancel);
+                if (policy.Decide(W, false, false, true))
+                {
+                    swallowedUps++;
+                }
+                race.SignalAndWait(cancel);
+                Assert.False(policy.IsSwallowedDown(W));
             }
-            if (policy.Decide(W, false, false, true))
-            {
-                swallowedUps++;
-            }
-            presses++;
         }
-        loser.Join();
+        finally
+        {
+            race.RemoveParticipant();
+            tracker.Join();
+        }
 
-        Assert.True(presses > 100);
-        Assert.Equal(swallowedDowns + swallowedUps, policy.SwallowedCount);
-        Assert.True(swallowedUps <= swallowedDowns);
-        Assert.False(policy.IsSwallowedDown(W));
+        Assert.Equal(presses + swallowedUps, policy.SwallowedCount);
         Assert.True(policy.Decide(W, true, false, true));
     }
 

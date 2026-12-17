@@ -13,19 +13,22 @@ public class HighResolutionTimerTests
         Assert.True(fast.WaitNext());
         Assert.True(fast.WaitNext());
 
-        using var timer = new HighResolutionTimer(500);
-        var waiter = Task.Run(timer.WaitNext);
-        Thread.Sleep(20);
-        var clock = Stopwatch.StartNew();
+        // The next period is well beyond the test timeout. Only Stop can release the waiter in time.
+        using var timer = new HighResolutionTimer(10_000);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        // The test needs a pool worker to call Stop even while the native wait is blocked.
+        var waiter = Task.Factory.StartNew(() =>
+        {
+            started.SetResult();
+            return timer.WaitNext();
+        }, TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        await started.Task.WaitAsync(TestContext.Current.CancellationToken);
         timer.Stop();
-        var result = await waiter.WaitAsync(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
-        clock.Stop();
 
-        Assert.False(result);
+        Assert.False(await waiter.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
         Assert.False(timer.WaitNext());
         fast.Stop();
         Assert.False(fast.WaitNext());
-        Assert.True(clock.Elapsed.TotalMilliseconds < 200, $"Stop took {clock.Elapsed.TotalMilliseconds:F1} ms; the period was 500 ms, so the stop event released the wait.");
     }
 
     [Fact]

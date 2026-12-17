@@ -12,6 +12,7 @@ using ApexMapper.Windows.Input;
 using ApexMapper.Windows.Native;
 using ApexMapper.Windows.Output;
 using ApexMapper.Windows.Session;
+using ApexMapper.Windows.Tests.Devices;
 using ApexMapper.Windows.Tests.Hid;
 using ApexMapper.Windows.Tests.Output;
 using Nefarius.ViGEm.Client.Exceptions;
@@ -41,11 +42,13 @@ public sealed class MappingSessionTests : IDisposable
     private readonly MappingSession _session;
     private readonly GCLatencyMode _latencyBefore = GCSettings.LatencyMode;
     private readonly ManualResetEventSlim _release = new(false);
+    private readonly ManualResetEventSlim _stopGate = new(false);
     private readonly FakeRawInput _rawInput = new();
     private FakeForeground? _foreground;
     private DriverState _driverState = DriverState.Running;
     private bool _driverThrows;
-    private bool _gameRunning = true;
+    private volatile FakeGame? _nextGame = new();
+    private readonly Task _stopped;
     private ManualResetEventSlim? _connectGate;
     private Func<ForegroundFlag, IForegroundSource>? _createForeground;
     private Func<IVendorStream?> _openSensor = () => SlowStream();
@@ -73,30 +76,49 @@ public sealed class MappingSessionTests : IDisposable
             // whoever is using this PC and let their key state into the results.
             DetachedHook = true,
         });
+        _stopped = NextState(SessionState.Idle);
+    }
+
+    private Task NextState(SessionState expected)
+    {
+        var changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _session.StateChanged += state =>
+        {
+            if (state == expected)
+            {
+                changed.TrySetResult();
+            }
+        };
+        return changed.Task;
     }
 
     public void Dispose()
     {
         _release.Set();
+        _stopGate.Set();
         _rawInput.Release();
         _connectGate?.Set();
         _session.Dispose();
         _keyboards.Dispose();
         _release.Dispose();
+        _stopGate.Dispose();
     }
 
     private FakeGame Game => _games[^1];
 
     private FakeGame? NextGame()
     {
-        if (!_gameRunning)
+        if (_nextGame is not { } game)
         {
             return null;
         }
-        var game = new FakeGame();
+        _nextGame = new FakeGame();
         _games.Add(game);
         return game;
     }
+
+    private static Task WaitForSignal(Task signal) =>
+        signal.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
     private static void Eventually(Func<bool> condition, string what, int timeoutMs = 2000) =>
         Assert.True(SpinWait.SpinUntil(condition, timeoutMs), what);
@@ -133,10 +155,17 @@ public sealed class MappingSessionTests : IDisposable
     }
 
     /// <summary>Holds the session thread inside its next health check until <see cref="FakeRawInput.Release"/>.</summary>
-    private void HoldTheSessionThread()
+    private Task HoldTheSessionThreadAsync() => WaitForSignal(_rawInput.HoldAsync());
+
+    private void HoldStop()
     {
-        _rawInput.Hold();
-        Eventually(() => _rawInput.Held, "the session thread to be held", MappingSession.HealthCheckMs * 8);
+        _session.StateChanged += state =>
+        {
+            if (state == SessionState.Stopping)
+            {
+                _stopGate.Wait(TestContext.Current.CancellationToken);
+            }
+        };
     }
 
     /// <summary>An OS event time later than any real key event on this machine, as Raw Input would report one the hook never saw.</summary>
@@ -156,7 +185,7 @@ public sealed class MappingSessionTests : IDisposable
 
     private void AssertStoppedCleanly(EndReason reason)
     {
-        Eventually(() => _session.State == SessionState.Idle && _session.LastEnd is not null, "session to stop");
+        Assert.Equal(SessionState.Idle, _session.State);
         Assert.Equal(reason, _session.LastEnd!.Reason);
         var log = _driver.Log;
         Assert.Equal(["submit neutral", "disconnect", "dispose"], log.Skip(log.Count - 3));
@@ -202,18 +231,20 @@ public sealed class MappingSessionTests : IDisposable
     [Fact]
     public async Task Start_before_the_game_runs_waits_for_it_and_stops_when_it_exits()
     {
-        _gameRunning = false;
+        _nextGame = null;
 
         await StartRunning();
 
         Assert.False(_session.Status().GameRunning);
         Assert.True(_session.Hook!.IsInstalled);
-        _gameRunning = true;
-        Eventually(() => _session.Status().GameRunning, "the session to find the game", MappingSession.GameSearchMs * 3);
-        Assert.Single(_games);
-        _gameRunning = false;
-        Game.Exit();
-        Eventually(() => _session.State == SessionState.Idle, "the game's exit to stop the session", 5000);
+        var game = new FakeGame();
+        _nextGame = game;
+        await WaitForSignal(game.Watched);
+        Assert.True(_session.Status().GameRunning);
+        Assert.Same(game, Assert.Single(_games));
+        _nextGame = null;
+        await Game.ExitAsync();
+        await WaitForSignal(_stopped);
         Assert.Equal(EndReason.GameExited, _session.LastEnd!.Reason);
     }
 
@@ -221,11 +252,13 @@ public sealed class MappingSessionTests : IDisposable
     public async Task A_game_that_relaunches_itself_within_the_grace_keeps_its_session()
     {
         await StartRunning();
+        var relaunched = _nextGame!;
 
-        Game.Exit();
+        await Game.ExitAsync();
 
-        Eventually(() => _games.Count == 2 && _session.Status().GameRunning, "the relaunched game to be found", 5000);
-        Thread.Sleep(500);
+        await WaitForSignal(relaunched.Watched);
+        Assert.True(_session.Status().GameRunning);
+        Assert.Same(relaunched, Game);
         Assert.Equal(SessionState.Running, _session.State);
         Assert.True(_games[0].Disposed);
     }
@@ -419,16 +452,19 @@ public sealed class MappingSessionTests : IDisposable
     public async Task A_removal_of_this_or_an_unknown_board_pauses_at_once_and_the_debounced_list_resumes_with_keys_gated(string which)
     {
         await RunningWithSpaceHeld();
-        HoldTheSessionThread();
+        await HoldTheSessionThreadAsync();
 
         // Pump thread: a keyboard went away. The debounced list, 500 ms later, still has the board (a replug).
         _keyboards.OnDeviceChanged(1, arrived: false, which == "this board" ? KeyboardId : null);
 
         WaitForPad(PadReport.Neutral);
         Assert.Equal(SessionState.Running, _session.State);
+        var paused = NextState(SessionState.Paused);
+        var resumed = NextState(SessionState.Running);
         _rawInput.Release();
-        Eventually(() => _session.State == SessionState.Paused, "pause on removal");
-        Eventually(() => _session.State == SessionState.Running, "resume from the debounced list", KeyboardDiscovery.DebounceMs * 4);
+        await WaitForSignal(paused);
+        await WaitForSignal(resumed);
+        Assert.Equal(SessionState.Running, _session.State);
         StaysAt(PadReport.Neutral);
         Assert.True(_session.Status().KeysAwaitingRelease);
         Press(Space, down: false);
@@ -455,12 +491,14 @@ public sealed class MappingSessionTests : IDisposable
         var start = _session.StartAsync(Request());
         Eventually(() => _keyboards.SubscriberCount > 0, "the session to follow the keyboards before the pad connects");
 
+        var refreshed = _keyboards.NextRefresh();
         _boards.Clear();
         _keyboards.OnDeviceChanged(1, arrived: false, KeyboardId);
         _connectGate.Set();
 
         Assert.Null(await start);
-        Eventually(() => _keyboards.Current.Count == 0, "the debounced list", KeyboardDiscovery.DebounceMs * 4);
+        await refreshed;
+        Assert.Empty(_keyboards.Current);
         _foreground!.Gain();
         Press(Space, down: true);
         StaysAt(PadReport.Neutral);
@@ -479,11 +517,12 @@ public sealed class MappingSessionTests : IDisposable
     public async Task Another_board_going_away_leaves_the_session_alone()
     {
         await RunningWithSpaceHeld();
+        var refreshed = _keyboards.NextRefresh();
 
         _keyboards.OnDeviceChanged(1, arrived: false, new Guid("11111111-2222-3333-4444-555555555555"));
 
         StaysAt(ButtonA);
-        Thread.Sleep(KeyboardDiscovery.DebounceMs + 200);
+        await refreshed;
         Assert.Equal(SessionState.Running, _session.State);
         Assert.False(_session.Status().KeysAwaitingRelease);
         Assert.Equal(ButtonA, _driver.State);
@@ -510,15 +549,15 @@ public sealed class MappingSessionTests : IDisposable
             }
         };
 
-        Task stopped = Task.CompletedTask;
+        Task stopped = _stopped;
         switch (reason)
         {
             case EndReason.Hotkey:
                 hook.StopRequested!();
                 break;
             case EndReason.GameExited:
-                _gameRunning = false;
-                Game.Exit();
+                _nextGame = null;
+                await Game.ExitAsync();
                 break;
             case EndReason.ControllerDisconnected:
                 _driver.Gone = true;
@@ -534,7 +573,7 @@ public sealed class MappingSessionTests : IDisposable
                 break;
         }
 
-        await stopped;
+        await WaitForSignal(stopped);
         AssertStoppedCleanly(reason);
         Assert.True(hookInstalledAtZero);
         Assert.False(hook.IsInstalled);
@@ -696,16 +735,9 @@ public sealed class MappingSessionTests : IDisposable
     [Fact]
     public async Task A_stalled_engine_is_unplugged_by_the_watchdog_itself_and_its_late_return_never_reaches_the_driver()
     {
-        using var holdStop = new ManualResetEventSlim(false);
         await RunningWithSpaceHeld();
         var hook = _session.Hook!;
-        _session.StateChanged += state =>
-        {
-            if (state == SessionState.Stopping)
-            {
-                holdStop.Wait(TestContext.Current.CancellationToken);
-            }
-        };
+        HoldStop();
         WedgeTheEngine();
         var clock = Stopwatch.StartNew();
 
@@ -718,7 +750,7 @@ public sealed class MappingSessionTests : IDisposable
         var log = _driver.Log;
         Assert.Equal(["submit neutral", "disconnect"], log.Skip(log.Count - 2));
 
-        holdStop.Set();
+        _stopGate.Set();
         Eventually(() => _session.State == SessionState.Idle, "the session to stop");
         _release.Set();
         Eventually(() => _driver.Log.Count == log.Count + 1, "the stuck submit to land");
@@ -747,36 +779,36 @@ public sealed class MappingSessionTests : IDisposable
     }
 
     /// <summary>
-    /// Health checks queue up behind a held session thread while the watchdog removes the
-    /// hook for a stall. When they run, before the stop does, none may put a hook back.
+    /// Queue a hook repair ahead of the stop. Once the watchdog has removed the hook
+    /// for a stall, even a pending repair must leave it off.
     /// </summary>
     [Fact]
-    public async Task A_health_check_queued_behind_a_stall_never_puts_the_hook_back()
+    public async Task A_hook_repair_queued_before_a_stall_never_puts_the_hook_back()
     {
-        using var holdStop = new ManualResetEventSlim(false);
         await RunningWithSpaceHeld();
         var hook = _session.Hook!;
-        _session.StateChanged += state =>
-        {
-            if (state == SessionState.Stopping)
-            {
-                holdStop.Wait(TestContext.Current.CancellationToken);
-            }
-        };
-        WedgeTheEngine();
-        HoldTheSessionThread();
+        await HoldTheSessionThreadAsync();
+        HoldStop();
 
+        await WaitForSignal(_rawInput.NextRead());
+        _rawInput.LastEventTime = FutureEventTime(60_000);
+        // By the next read after the loss, the hook thread has posted the repair.
+        for (var i = 0; i <= Watchdog.HookLossChecks; i++)
+        {
+            await WaitForSignal(_rawInput.NextRead());
+        }
+
+        WedgeTheEngine();
         Press(Space, down: false);
         Eventually(() => !hook.IsInstalled && !_driver.Connected, "the watchdog to unplug the pad and remove the hook");
-        Thread.Sleep(3 * MappingSession.HealthCheckMs);
         _rawInput.Release();
 
-        // The queued checks have run; the stop is held at its start.
+        // The repair has run and the stop is held at its start.
         Eventually(() => _session.State == SessionState.Stopping, "the stop to begin");
         Assert.Same(hook, _session.Hook);
         Assert.False(hook.IsInstalled);
         Assert.Equal(0, _session.Status().HookReinstalls);
-        holdStop.Set();
+        _stopGate.Set();
         Eventually(() => _session.State == SessionState.Idle, "the session to stop");
         Assert.Equal(EndReason.EngineStalled, _session.LastEnd!.Reason);
     }
@@ -787,7 +819,7 @@ public sealed class MappingSessionTests : IDisposable
         await RunningWithSpaceHeld();
         var first = _session.Hook!;
         // Let the watchdog take its baseline for the focus it just saw.
-        Thread.Sleep(3 * KeyboardHook.TimerMs);
+        await WaitForSignal(_rawInput.NextRead());
 
         // Raw Input saw a key the hook never did, as when Windows drops the hook. Real key
         // events on this machine are all older than this one, so typing cannot hide it.
@@ -808,7 +840,7 @@ public sealed class MappingSessionTests : IDisposable
 
         // The new hook is judged from its own start: a second loss is noticed too.
         var second = _session.Hook!;
-        Thread.Sleep(3 * KeyboardHook.TimerMs);
+        await WaitForSignal(_rawInput.NextRead());
         _rawInput.LastEventTime = FutureEventTime(120_000);
         Eventually(() => _session.Status().HookReinstalls == 2 && !ReferenceEquals(_session.Hook, second), "a second reinstall");
 
@@ -826,7 +858,10 @@ public sealed class MappingSessionTests : IDisposable
 
         Assert.True(first.Stop());
 
-        Eventually(() => _session.Status().HookReinstalls == 1 && _session.Hook is { IsInstalled: true }, "the health check to put a hook back", 5000);
+        _foreground!.Gain();
+        await WaitForSignal(_rawInput.NextRead());
+        Assert.Equal(1, _session.Status().HookReinstalls);
+        Assert.True(_session.Hook!.IsInstalled);
         Assert.NotSame(first, _session.Hook);
         Assert.Equal(SessionState.Running, _session.State);
     }
@@ -838,7 +873,7 @@ public sealed class MappingSessionTests : IDisposable
 
         _foreground!.Died = true;
 
-        Eventually(() => _session.State == SessionState.Idle, "the health check to stop the session", 5000);
+        await WaitForSignal(_stopped);
         Assert.Equal(EndReason.SafetyFault, _session.LastEnd!.Reason);
         Assert.Contains("Focus tracking stopped", _session.LastEnd.Message);
     }
@@ -850,7 +885,7 @@ public sealed class MappingSessionTests : IDisposable
 
         _rawInput.Running = false;
 
-        Eventually(() => _session.State == SessionState.Idle, "the health check to stop the session", 5000);
+        await WaitForSignal(_stopped);
         Assert.Equal(EndReason.SafetyFault, _session.LastEnd!.Reason);
         Assert.Contains("Keyboard device tracking stopped", _session.LastEnd.Message);
     }
@@ -863,7 +898,7 @@ public sealed class MappingSessionTests : IDisposable
 
         _rawInput.Throws = true;
 
-        Eventually(() => _session.State == SessionState.Idle, "the health check to stop the session", 5000);
+        await WaitForSignal(_stopped);
         Assert.Equal(EndReason.SafetyFault, _session.LastEnd!.Reason);
         Assert.Contains("kept failing", _session.LastEnd.Message);
     }
@@ -876,11 +911,12 @@ public sealed class MappingSessionTests : IDisposable
         await _session.StopAsync(EndReason.UserStop);
         await StartRunning();
 
-        earlier.Exit();
+        await earlier.ExitAsync();
 
         // Anything the stale exit posted runs before this start, which the running session refuses.
         Assert.Equal(EndReason.StartFailed, (await _session.StartAsync(Request()))?.Reason);
-        Thread.Sleep(2 * MappingSession.GameSearchMs);
+        Assert.True(_session.Status().GameRunning);
+        Assert.False(Game.Disposed);
         Assert.Equal(SessionState.Running, _session.State);
     }
 
@@ -944,7 +980,7 @@ public sealed class MappingSessionTests : IDisposable
     {
         await RunningWithSpaceHeld();
         var hook = _session.Hook!;
-        HoldTheSessionThread();
+        await HoldTheSessionThreadAsync();
 
         _session.CrashStop();
 
