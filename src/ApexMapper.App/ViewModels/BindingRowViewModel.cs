@@ -102,7 +102,7 @@ public sealed class BindingRowViewModel : ObservableObject
 
     public bool IsAxis { get; }
 
-    /// <summary>The row is open in the list. Closing a row set to Custom with Default's settings shows it as Default again.</summary>
+    /// <summary>Leaving the editor without changing a default value puts the preset back to Default.</summary>
     public bool IsExpanded
     {
         get => _isExpanded;
@@ -166,7 +166,7 @@ public sealed class BindingRowViewModel : ObservableObject
     public PadTarget Target
     {
         get => _target;
-        set => Change(ref _target, value, [nameof(TargetText), nameof(ShapesOutput), nameof(NegativeKeyHint), nameof(KeyHint), nameof(ChangeKeyText), nameof(ChangeNegativeKeyText)]);
+        set => Change(ref _target, value, [nameof(TargetText), nameof(ShortTarget), nameof(ShapesOutput), nameof(NegativeKeyHint), nameof(KeyHint), nameof(ChangeKeyText), nameof(ChangeNegativeKeyText)]);
     }
 
     /// <summary>A stick axis's two directions, as the prompts and buttons name them.</summary>
@@ -178,6 +178,15 @@ public sealed class BindingRowViewModel : ObservableObject
     public string? KeyHint => IsAxis ? $"The key for {DirectionsOf(_target).Positive}" : null;
 
     public string TargetText => NameOf(_target);
+
+    public string ShortTarget => _target switch
+    {
+        PadTarget.LeftStickX => "Left stick X",
+        PadTarget.LeftStickY => "Left stick Y",
+        PadTarget.RightStickX => "Right stick X",
+        PadTarget.RightStickY => "Right stick Y",
+        _ => TargetText,
+    };
 
     /// <summary>A button is on or off; only triggers and axes use the response and ramps.</summary>
     public bool ShapesOutput => !_target.IsButton();
@@ -224,11 +233,9 @@ public sealed class BindingRowViewModel : ObservableObject
     /// <summary>The settings show only for a Custom preset.</summary>
     public bool IsCustom => _custom;
 
-    /// <summary>What the chosen preset does, under its list.</summary>
-    public string PresetText => _custom ? "Change any setting for this binding. Choose Default to put back the settings the app ships."
-        : IsAxis ? "The settings the app ships, tested driving Forza Horizon 6. The stick leans as far as a key is pressed, rising quickly from " +
-            "the start of the press with no dead zone or delay. With both keys held, the one pressed last wins."
-        : "The settings the app ships, tested driving Forza Horizon 6. The output rises quickly from the start of the press, with no dead zone or delay.";
+    public string PresetText => _custom ? "Choose Default to reset this binding's response."
+        : IsAxis ? "The stick follows key depth with no dead zone or delay. If you hold both keys, the last one wins."
+        : "The trigger responds early in the press with no dead zone or delay.";
 
     /// <summary>1 is linear; above 1 is gentle at the start of travel, below 1 eager.</summary>
     public double Exponent

@@ -37,9 +37,9 @@ public sealed record ProfileItem(string Id, string Name, string? Problem)
 /// </summary>
 public sealed class ProfileViewModel : ObservableObject
 {
-    // As wide as the slider tracks under the graph.
-    public const double PreviewWidth = 320;
-    public const double PreviewHeight = 120;
+    // The plot scales these coordinates to the editor's width.
+    public const double PreviewWidth = 440;
+    public const double PreviewHeight = 160;
     private const ushort Escape = 0x01;
 
     /// <summary>
@@ -87,7 +87,11 @@ public sealed class ProfileViewModel : ObservableObject
         Remove = new Command(RemoveRow, () => CanEdit && _selectedRow is not null);
         CaptureKey = new Command(() => BeginCapture(new Capture(_selectedRow, false, _selectedRow!.IsAxis)), () => CanEdit && _selectedRow is not null);
         CaptureNegativeKey = new Command(() => BeginCapture(new Capture(_selectedRow, true, true)), () => CanEdit && _selectedRow is { IsAxis: true });
-        CancelCapture = new Command(() => EndCapture(null), () => _capture is not null);
+        CancelCapture = new Command(() =>
+        {
+            EndCapture(null);
+            SelectedRow ??= Rows.FirstOrDefault();
+        }, () => _capture is not null);
         Rows.CollectionChanged += (_, e) =>
         {
             foreach (var row in e.NewItems?.OfType<BindingRowViewModel>() ?? [])
@@ -218,7 +222,7 @@ public sealed class ProfileViewModel : ObservableObject
     /// <summary>Waiting for the key of a new binding, whose prompt shows under the add buttons.</summary>
     public bool IsAdding => _capture is { Row: null };
 
-    /// <summary>The card is expanded; the preview reads the sensor only then.</summary>
+    /// <summary>Only the visible page needs a selection and a live preview.</summary>
     public bool IsOpen
     {
         get => _isOpen;
@@ -226,6 +230,10 @@ public sealed class ProfileViewModel : ObservableObject
         {
             if (Set(ref _isOpen, value))
             {
+                if (value && !IsAdding)
+                {
+                    SelectedRow ??= Rows.FirstOrDefault();
+                }
                 WantSensor();
             }
         }
@@ -308,7 +316,7 @@ public sealed class ProfileViewModel : ObservableObject
         }
         if (key.Code.Value == Escape)
         {
-            EndCapture(null);
+            CancelCapture.Execute(null);
             return;
         }
         if (Refusal(capture, key.Code) is { } refusal)
@@ -450,6 +458,7 @@ public sealed class ProfileViewModel : ObservableObject
         }
         _name = _saved?.Name ?? "";
         Raise(nameof(Name));
+        var target = _selectedRow?.Target;
         Rows.Clear();
         if (_saved is not null)
         {
@@ -462,7 +471,7 @@ public sealed class ProfileViewModel : ObservableObject
                 Rows.Add(BindingRowViewModel.From(key, _services.KeyName, OnRowChanged));
             }
         }
-        SelectedRow = null;
+        SelectedRow = IsOpen ? Rows.FirstOrDefault(row => row.Target == target) ?? Rows.FirstOrDefault() : null;
         SetDirty(false);
         Message = null;
     }
@@ -649,8 +658,9 @@ public sealed class ProfileViewModel : ObservableObject
 
     private void RemoveRow()
     {
-        Rows.Remove(_selectedRow!);
-        SelectedRow = null;
+        var index = Rows.IndexOf(_selectedRow!);
+        Rows.RemoveAt(index);
+        SelectedRow = Rows.ElementAtOrDefault(index) ?? Rows.LastOrDefault();
         MarkDirty();
     }
 

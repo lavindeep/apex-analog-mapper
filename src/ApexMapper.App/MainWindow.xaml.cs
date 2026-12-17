@@ -8,6 +8,7 @@ using System.Windows.Threading;
 using ApexMapper.App.ViewModels;
 using ApexMapper.App.Views;
 using Wpf.Ui.Controls;
+using Grid = System.Windows.Controls.Grid;
 
 namespace ApexMapper.App;
 
@@ -59,7 +60,7 @@ public partial class MainWindow : FluentWindow
     /// <summary>
     /// A page opens at its top with focus on its back arrow, so the keyboard does not stay on
     /// a control the page hid. Going back Home returns focus to whatever opened the page,
-    /// or to Home's first control when that one is gone, such as Calibrate once every key is.
+    /// or to Home's first control if that one is gone.
     /// </summary>
     private void OnPageChanged(Page page)
     {
@@ -112,6 +113,14 @@ public partial class MainWindow : FluentWindow
         shift.BeginAnimation(TranslateTransform.YProperty,
             new DoubleAnimation(24, 0, TimeSpan.FromMilliseconds(320)) { EasingFunction = new ExponentialEase { EasingMode = EasingMode.EaseOut, Exponent = 6 } });
         Column.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)));
+    }
+
+    private void OnToolbarSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var stacked = e.NewSize.Width < 740;
+        Grid.SetRow(ProfileActions, stacked ? 1 : 0);
+        Grid.SetColumn(ProfileActions, stacked ? 0 : 1);
+        ProfileActions.Margin = stacked ? new Thickness(0, 8, 0, 0) : new Thickness(12, 0, 0, 0);
     }
 
     /// <summary>

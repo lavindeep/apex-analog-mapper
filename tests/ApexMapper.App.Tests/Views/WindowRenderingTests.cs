@@ -377,6 +377,19 @@ public sealed class WindowRenderingTests
             main.Profile.Tick();
             return Task.CompletedTask;
         }, Wide: true),
+        new("custom-stick-rate", Ready, (main, h) =>
+        {
+            main.Page = Page.Profile;
+            var row = main.Profile.Rows.First(r => r.Target == PadTarget.LeftStickX);
+            main.Profile.SelectedRow = row;
+            row.Preset = ResponsePreset.Custom;
+            row.Mode = AxisMode.Rate;
+            row.PressRampMs = 300;
+            row.ReleaseRampMs = 125;
+            h.Sensor.Reading = FakeSensor.AtRest();
+            main.Profile.Tick();
+            return Task.CompletedTask;
+        }),
         new("custom-stick-uncalibrated", _ => { }, (main, h) =>
         {
             main.Page = Page.Profile;
@@ -606,7 +619,7 @@ public sealed class WindowRenderingTests
     private static void SaveWindow(Window window, string path)
     {
         var root = (FrameworkElement)window.Content;
-        var scroller = Descendants<System.Windows.Controls.ScrollViewer>(window).First();
+        var scroller = (System.Windows.Controls.ScrollViewer)window.FindName("Scroller");
         var column = (FrameworkElement)scroller.Content;
         var top = scroller.TranslatePoint(default, root).Y;
         var margin = column.Margin;

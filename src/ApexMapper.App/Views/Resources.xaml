@@ -67,6 +67,57 @@
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
   </Style>
+  <Style x:Key="SelectionRow" TargetType="ListBoxItem">
+    <Setter Property="AutomationProperties.Name" Value="{Binding Summary}" />
+    <Setter Property="ToolTip" Value="{Binding Summary}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ListBoxItem">
+          <Grid Background="Transparent" MinHeight="40">
+            <Border x:Name="Fill" CornerRadius="{StaticResource ControlCornerRadius}" Padding="12,4">
+              <ContentPresenter VerticalAlignment="Center" />
+            </Border>
+            <Border x:Name="Mark" Width="3" Height="20" CornerRadius="2" HorizontalAlignment="Left" />
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Fill" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+            </Trigger>
+            <Trigger Property="IsSelected" Value="True">
+              <Setter TargetName="Fill" Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}" />
+              <Setter TargetName="Mark" Property="Background" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style x:Key="Divider" TargetType="Border">
+    <Setter Property="Height" Value="1" />
+    <Setter Property="Background" Value="{DynamicResource DividerStrokeColorDefaultBrush}" />
+  </Style>
+  <Style x:Key="Row" TargetType="DockPanel">
+    <Setter Property="Margin" Value="0,12" />
+    <Setter Property="MinHeight" Value="{StaticResource ControlHeight}" />
+  </Style>
+  <Style x:Key="RowTitle" TargetType="ui:TextBlock" BasedOn="{StaticResource Body}">
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style x:Key="SliderValue" TargetType="ui:TextBlock" BasedOn="{StaticResource Stat}">
+    <Setter Property="Width" Value="76" />
+    <Setter Property="Margin" Value="{StaticResource BesideField}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="TextAlignment" Value="Right" />
+    <Setter Property="DockPanel.Dock" Value="Right" />
+  </Style>
+  <Style x:Key="TuningSlider" TargetType="Slider" BasedOn="{StaticResource {x:Type Slider}}">
+    <Setter Property="Height" Value="{StaticResource ControlHeight}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="IsSnapToTickEnabled" Value="True" />
+    <Setter Property="IsMoveToPointEnabled" Value="True" />
+    <Setter Property="AutomationProperties.HelpText" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}, TargetNullValue=''}" />
+  </Style>
 
   <Style x:Key="SecondaryButton" TargetType="ui:Button" BasedOn="{StaticResource DefaultUiButtonStyle}">
     <Setter Property="Height" Value="{StaticResource ControlHeight}" />
