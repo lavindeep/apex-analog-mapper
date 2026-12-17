@@ -119,13 +119,20 @@ The .NET 10 SDK from `global.json` builds the app, on Windows only.
   `dotnet test --project tests\ApexMapper.App.Tests -c Release --filter-class "*KeyboardViewModelTests"`.
   `--filter-method "<namespace>.<class>.<method>"` takes a full name and can repeat.
 - To see the window, set `APEX_SCREENSHOTS` to a folder and run `WindowRenderingTests`.
-  It saves every page in light and dark.
-  CI does this on every run and keeps the images in the artifact
-  `window-screenshots-<run number>`.
-- CI packs every PR with Velopack. The artifact `apex-analog-mapper-ci-<run number>`
-  holds `ApexAnalogMapper-win-Portable.zip`. Extract it into a new, empty folder and run
-  `current\ApexAnalogMapper.exe`. The CI version is `0.1.0-ci.<run number>`, and a
-  build with that version never looks for updates.
+  It saves all five pages in light and dark while ready, mapping or paused.
+  Other scenarios save the pages they change.
+  Windows CI keeps the images in `window-screenshots-<run number>-<tree ID>`.
+  The ID identifies the files Windows tested, including the merge result on a PR.
+- CI checks the last ten successful runs for the same Git tree. For the latest build
+  it also compares the files outside `docs/`, `README.md`, `AGENTS.md`, `CONTRIBUTING.md`
+  and `SECURITY.md` at the root. If the inputs match and both downloads are available,
+  a notice on the run points to the tested build. Use that run's number for both
+  downloads. Re-run CI on GitHub to force a fresh build.
+- Windows CI runs Velopack and uploads only the portable build. The artifact
+  `apex-analog-mapper-ci-<run number>` holds `ApexAnalogMapper-win-Portable.zip`.
+  Extract it into an empty folder and run `current\ApexAnalogMapper.exe`.
+  The CI version is `0.1.0-ci.<run number>`. A build with that version never looks
+  for updates.
 
 ### Hardware tests
 

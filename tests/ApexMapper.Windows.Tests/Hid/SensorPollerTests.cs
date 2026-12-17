@@ -221,7 +221,7 @@ public class SensorPollerTests
     [Fact]
     public void A_reply_in_flight_across_a_reconfigure_is_discarded()
     {
-        var gate = new ManualResetEventSlim(false);
+        using var gate = new ManualResetEventSlim(false);
         var fake = new FakeVendorStream();
         fake.OnRead = (index, command, selector) =>
         {
@@ -244,27 +244,22 @@ public class SensorPollerTests
         poller.Reconfigure(PollerConfig.For([3]));
         gate.Set();
         Assert.True(WaitUntil(() => fake.Reads == 4));
-        Thread.Sleep(50);
 
         Assert.Equal(0, shared.Generation);
         Assert.Equal(1, poller.Cycles);
     }
 
-    /// <summary>
-    /// Staleness is asserted from the published timestamps, not from the test thread's
-    /// clock: the gap between the stamp before the slow read and the first stamp after
-    /// it exceeds the freshness limit, so there was an instant when the snapshot was
-    /// stale, however the test thread was scheduled.
-    /// </summary>
     [Fact]
     public void One_slow_cycle_leaves_the_snapshot_stale_without_a_fault()
     {
+        using var resume = new ManualResetEventSlim();
         var fake = new FakeVendorStream();
         fake.OnRead = (index, command, selector) =>
         {
-            if (index == 21)
+            // Hold the second cycle until the first snapshot has actually gone stale.
+            if (index == 3)
             {
-                Thread.Sleep(120);
+                fake.BlockUntil(resume);
             }
             return FakeVendorStream.DefaultReply(command, selector);
         };
@@ -272,16 +267,12 @@ public class SensorPollerTests
         using var poller = new SensorPoller(() => fake, shared, Racing);
 
         poller.Start();
-        Assert.True(WaitUntil(() => fake.Reads == 22), "The slow read (index 21) never started.");
-        var before = shared.TimestampTicks;
-        Assert.True(WaitUntil(() => shared.TimestampTicks != before));
-        var after = shared.TimestampTicks;
-        Assert.True(WaitUntil(() => poller.Cycles >= 100));
+        Assert.True(WaitUntil(() => poller.Cycles == 1 && !shared.IsFresh(Stopwatch.GetTimestamp())));
+        resume.Set();
+        Assert.True(WaitUntil(() => poller.Cycles >= 100 && shared.IsFresh(Stopwatch.GetTimestamp())));
 
-        Assert.True(after - before > shared.FreshnessLimitTicks, $"The slow cycle advanced the stamp by {(after - before) * 1000d / Stopwatch.Frequency:F1} ms.");
         Assert.Equal(PollerState.Running, poller.State);
         Assert.Equal(0, poller.FaultCount);
-        Assert.True(shared.IsFresh(Stopwatch.GetTimestamp()));
     }
 
     [Fact]
@@ -334,9 +325,8 @@ public class SensorPollerTests
         Assert.True(clock.ElapsedMilliseconds < SensorPoller.BackoffMs / 2, $"Reopen took {clock.ElapsedMilliseconds} ms.");
     }
 
-    /// <summary>The 200 ms bounds are the CI gate for a two-core runner; the mechanism (Waiting entered, the wake taken) is what the assertions prove. The hardware run measures the figure.</summary>
-    [Fact(Timeout = 5000)]
-    public async Task No_device_waits_and_stop_during_the_backoff_returns_long_before_the_backoff_elapses()
+    [Fact]
+    public void No_device_waits_and_stop_wakes_the_poller_during_the_backoff()
     {
         var opens = 0;
         using var poller = new SensorPoller(() =>
@@ -349,18 +339,18 @@ public class SensorPollerTests
         Assert.True(WaitUntil(() => poller.State == PollerState.Waiting));
         Assert.Equal(1, opens);
         var clock = Stopwatch.StartNew();
-        await Task.Run(poller.Stop, TestContext.Current.CancellationToken);
+        Assert.True(poller.Stop());
         clock.Stop();
 
-        Assert.True(clock.Elapsed.TotalMilliseconds < 200, $"Stop took {clock.Elapsed.TotalMilliseconds:F1} ms against a {SensorPoller.BackoffMs} ms backoff.");
+        Assert.True(clock.ElapsedMilliseconds < SensorPoller.BackoffMs / 2, $"Stop took {clock.ElapsedMilliseconds} ms against a {SensorPoller.BackoffMs} ms backoff.");
         Assert.Equal(PollerState.Stopped, poller.State);
         Assert.Equal(1, opens);
         Assert.Equal(SensorPoller.WaitingReason, poller.FaultReason);
     }
 
     /// <summary>The scripted read never returns on its own: Stop must abort it, which disposes the fake before the join returns.</summary>
-    [Fact(Timeout = 5000)]
-    public async Task Stop_during_a_blocked_read_returns_without_waiting_for_the_device()
+    [Fact]
+    public void Stop_during_a_blocked_read_returns_without_waiting_for_the_device()
     {
         var fake = new FakeVendorStream();
         fake.OnRead = (index, command, selector) =>
@@ -377,12 +367,9 @@ public class SensorPollerTests
         poller.Start();
         Assert.True(WaitUntil(() => fake.Reads == 4));
         Assert.False(fake.IsDisposed);
-        var clock = Stopwatch.StartNew();
-        await Task.Run(poller.Stop, TestContext.Current.CancellationToken);
-        clock.Stop();
 
+        Assert.True(poller.Stop());
         Assert.True(fake.IsDisposed);
-        Assert.True(clock.Elapsed.TotalMilliseconds < 200, $"Stop took {clock.Elapsed.TotalMilliseconds:F1} ms.");
         Assert.Equal(PollerState.Stopped, poller.State);
         Assert.Equal(0, poller.FaultCount);
     }

@@ -23,7 +23,11 @@ public sealed class SingleInstanceTests
     }
 
     [Fact]
-    public void A_second_launch_asks_the_first_to_show_its_window_and_exits()
+    public Task A_second_launch_asks_the_first_to_show_its_window_and_exits() =>
+        Task.Factory.StartNew(CheckSecondLaunch, TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+
+    // The mutex must stay on one thread. Keep that thread out of the pool that delivers the show request.
+    private void CheckSecondLaunch()
     {
         using var shown = new ManualResetEventSlim();
         bool? second = null;

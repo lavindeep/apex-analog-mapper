@@ -165,13 +165,19 @@ internal sealed class FakeForeground(ForegroundFlag flag) : IForegroundSource
 
 internal sealed class FakeGame : IGameProcess
 {
+    private readonly TaskCompletionSource _watched = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private Action? _exited;
 
     public bool Disposed { get; private set; }
+    public Task Watched => _watched.Task;
 
-    public void OnExit(Action exited) => _exited = exited;
+    public void OnExit(Action exited)
+    {
+        _exited = exited;
+        _watched.SetResult();
+    }
 
-    public void Exit() => ThreadPool.QueueUserWorkItem(_ => _exited?.Invoke());
+    public Task ExitAsync() => Task.Run(() => _exited?.Invoke());
 
     public void Dispose() => Disposed = true;
 }
@@ -195,11 +201,29 @@ internal sealed class FakeRawInput : IRawInputActivity
     private readonly ManualResetEventSlim _release = new(true);
     private int _time;
     private int _running = 1;
-    private int _held;
+    private readonly TaskCompletionSource _held = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private TaskCompletionSource? _read;
+
+    public Task NextRead()
+    {
+        var read = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Volatile.Write(ref _read, read);
+        return read.Task;
+    }
 
     public uint LastEventTime
     {
-        get => Throws ? throw new InvalidOperationException("Raw Input read failed.") : (uint)Volatile.Read(ref _time);
+        get
+        {
+            if (Throws)
+            {
+                throw new InvalidOperationException("Raw Input read failed.");
+            }
+            var read = Interlocked.Exchange(ref _read, null);
+            var time = (uint)Volatile.Read(ref _time);
+            read?.SetResult();
+            return time;
+        }
         set => Volatile.Write(ref _time, (int)value);
     }
 
@@ -212,9 +236,8 @@ internal sealed class FakeRawInput : IRawInputActivity
         {
             if (!_release.IsSet)
             {
-                Volatile.Write(ref _held, 1);
+                _held.TrySetResult();
                 _release.Wait();
-                Volatile.Write(ref _held, 0);
             }
             return Volatile.Read(ref _running) != 0;
         }
@@ -225,10 +248,12 @@ internal sealed class FakeRawInput : IRawInputActivity
         set => Volatile.Write(ref _running, value ? 1 : 0);
     }
 
-    /// <summary>The session thread is inside a held health check.</summary>
-    public bool Held => Volatile.Read(ref _held) != 0;
-
-    public void Hold() => _release.Reset();
+    /// <summary>Completes when the session thread reaches the next health check.</summary>
+    public Task HoldAsync()
+    {
+        _release.Reset();
+        return _held.Task;
+    }
 
     public void Release() => _release.Set();
 }

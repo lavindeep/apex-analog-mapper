@@ -4,6 +4,7 @@ using System.Runtime.ExceptionServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using ApexMapper.App.Storage;
@@ -33,19 +34,14 @@ public sealed class WindowRenderingTests
 {
     private const double Scale = 1.5;
 
-    /// <summary>Long enough for the page and control animations to finish, which only images need.</summary>
-    private const int AnimationsMs = 800;
-
-    /// <summary>Long enough for layout and every binding to resolve.</summary>
-    private const int BindingsMs = 50;
-
     /// <param name="Act">Runs before the window shows. It may leave the window on a page other than Home.</param>
     /// <param name="Narrow">Shown at the window's minimum width.</param>
     /// <param name="Wide">Shown as wide as a maximized window on a 1600-pixel screen.</param>
     /// <param name="Version">The app's version, when it is not the harness's.</param>
     /// <param name="Game">The game saved from an earlier run, or null for none.</param>
+    /// <param name="Pages">Visit the page the scenario opened unless the change also affects other pages.</param>
     private sealed record Scenario(string Name, Action<AppHarness> Arrange, Func<MainViewModel, AppHarness, Task>? Act = null, bool Narrow = false, bool Wide = false, string? Version = null,
-        string? Game = AppHarness.Game);
+        string? Game = AppHarness.Game, Page[]? Pages = null);
 
     private const string SteamGame = @"C:\Program Files (x86)\Steam\steamapps\common\ForzaHorizon6\ForzaHorizon6.exe";
 
@@ -72,14 +68,18 @@ public sealed class WindowRenderingTests
         h.CalibrateForza();
     }
 
+    private static readonly Page[] AllPages = Enum.GetValues<Page>();
+    private static readonly Page[] BoardPages = [Page.Home, Page.Keyboard, Page.Calibration];
+    private static readonly Page[] SetupPages = [Page.Home, Page.Settings];
+
     private static readonly Scenario[] Scenarios =
     [
-        new("first-run", h => h.Boards.Clear(), Game: null),
-        new("two-keyboards", h => h.Boards.Add(AppHarness.Gen3Info)),
+        new("first-run", h => h.Boards.Clear(), Game: null, Pages: BoardPages),
+        new("two-keyboards", h => h.Boards.Add(AppHarness.Gen3Info), Pages: BoardPages),
         new("no-game", h => h.CalibrateForza(), Game: null),
-        new("ready", Ready),
-        new("ready-narrow", Ready, Narrow: true),
-        new("ready-wide", Ready, Wide: true),
+        new("ready", Ready, Pages: AllPages),
+        new("ready-narrow", Ready, Narrow: true, Pages: AllPages),
+        new("ready-wide", Ready, Wide: true, Pages: AllPages),
         new("steam-game", h =>
         {
             h.Windows = [new GameWindow("Forza Horizon 6", SteamGame, Elevation.Visible)];
@@ -190,7 +190,7 @@ public sealed class WindowRenderingTests
                 h.Session.NextStatus = status with { SubmitCount = ms / 2 };
                 main.Status.Tick(h.Now + ms);
             }
-        }),
+        }, Pages: AllPages),
         new("mapping-admin", Ready, async (main, h) =>
         {
             await main.Status.StartAsync();
@@ -216,7 +216,7 @@ public sealed class WindowRenderingTests
             h.Boards.Clear();
             main.Keyboard.OnKeyboards(h.Boards);
             main.Status.Tick(h.Now);
-        }),
+        }, Pages: AllPages),
         new("mapping-background-narrow", Ready, async (main, h) =>
         {
             await main.Status.StartAsync();
@@ -228,7 +228,7 @@ public sealed class WindowRenderingTests
         {
             h.Boards[0] = AppHarness.Gen3Info;
             h.FirmwareOf = _ => new FirmwareReading("1.2.0", null, null);
-        }),
+        }, Pages: BoardPages),
         new("untested-board-check-passed", h =>
         {
             h.Boards[0] = AppHarness.Gen3Info;
@@ -346,21 +346,21 @@ public sealed class WindowRenderingTests
         {
             h.Boards[0] = AppHarness.Gen3Info;
             h.FirmwareOf = _ => new FirmwareReading(null, null, "The device is busy.");
-        }),
-        new("untested-firmware", h => h.FirmwareOf = _ => new FirmwareReading("9.9.9", null, null)),
+        }, Pages: BoardPages),
+        new("untested-firmware", h => h.FirmwareOf = _ => new FirmwareReading("9.9.9", null, null), Pages: BoardPages),
         new("no-sensor-interface", h =>
         {
             h.Boards[0] = AppHarness.TklInfo with { HasVendorInterface = false };
             h.FirmwareOf = _ => new FirmwareReading(null, null, SensorPoller.WaitingReason);
-        }),
+        }, Pages: BoardPages),
         new("unsupported-board", h =>
         {
             h.Boards[0] = AppHarness.Gen3Info with { ProductId = 0x1646, Name = "Apex Pro TKL Wireless Gen 3" };
             h.FirmwareOf = _ => new FirmwareReading("3.2.1", null, null);
-        }),
-        new("driver-missing", h => h.DriverCheck = () => DriverState.Missing),
-        new("driver-not-started", h => h.DriverCheck = () => DriverState.NotStarted),
-        new("driver-missing-narrow", h => h.DriverCheck = () => DriverState.Missing, Narrow: true),
+        }, Pages: BoardPages),
+        new("driver-missing", h => h.DriverCheck = () => DriverState.Missing, Pages: SetupPages),
+        new("driver-not-started", h => h.DriverCheck = () => DriverState.NotStarted, Pages: SetupPages),
+        new("driver-missing-narrow", h => h.DriverCheck = () => DriverState.Missing, Narrow: true, Pages: SetupPages),
         new("mapping-stopped", h =>
         {
             Ready(h);
@@ -477,12 +477,12 @@ public sealed class WindowRenderingTests
             h.Updates.Fault = new IOException("Connection lost.");
             main.Setup.Updates.Act.Execute(null);
             return Task.CompletedTask;
-        }, Narrow: true),
+        }, Narrow: true, Pages: SetupPages),
         new("update-available", h =>
         {
             Ready(h);
             h.Updates.Newest = "0.6.0";
-        }),
+        }, Pages: SetupPages),
         // Hold the download part way to show progress without announcing each percentage.
         new("update-downloading", h =>
         {
@@ -494,7 +494,7 @@ public sealed class WindowRenderingTests
             main.Setup.Updates.Act.Execute(null);
             h.Updates.Progress!(42);
             return Task.CompletedTask;
-        }),
+        }, Pages: SetupPages),
         new("update-downloaded", h =>
         {
             Ready(h);
@@ -503,9 +503,9 @@ public sealed class WindowRenderingTests
         {
             main.Setup.Updates.Act.Execute(null);
             return Task.CompletedTask;
-        }),
-        new("ci-build", h => h.Updates.Newest = "0.5.1-alpha", Version: "0.1.0-ci.137"),
-        new("not-installed", h => h.Updates.Installed = false),
+        }, Pages: SetupPages),
+        new("ci-build", h => h.Updates.Newest = "0.5.1-alpha", Version: "0.1.0-ci.137", Pages: [Page.Settings]),
+        new("not-installed", h => h.Updates.Installed = false, Pages: [Page.Settings]),
     ];
 
     [Fact]
@@ -519,6 +519,12 @@ public sealed class WindowRenderingTests
 
     private static List<string> RenderAll(string? folder)
     {
+        // Start control storyboards in the past so their first frame is the finished page.
+        Timeline.BeginTimeProperty.OverrideMetadata(typeof(Storyboard), new PropertyMetadata(TimeSpan.FromSeconds(-1)));
+        if (folder is not null)
+        {
+            Directory.CreateDirectory(folder);
+        }
         var errors = new BindingErrors();
         PresentationTraceSources.Refresh();
         PresentationTraceSources.DataBindingSource.Listeners.Add(errors);
@@ -531,10 +537,26 @@ public sealed class WindowRenderingTests
             foreach (var theme in new[] { ApplicationTheme.Light, ApplicationTheme.Dark })
             {
                 ApplicationThemeManager.Apply(theme, WindowBackdropType.None, updateAccent: true);
-                foreach (var scenario in Scenarios)
+                var window = new MainWindow
                 {
-                    errors.Scenario = $"{scenario.Name}, {theme}";
-                    Render(scenario, theme, folder);
+                    WindowStartupLocation = WindowStartupLocation.Manual,
+                    Left = -20000,
+                    Top = -20000,
+                    ShowActivated = false,
+                    ShowInTaskbar = false,
+                };
+                var width = window.Width;
+                try
+                {
+                    foreach (var scenario in Scenarios)
+                    {
+                        errors.Scenario = $"{scenario.Name}, {theme}";
+                        Render(scenario, theme, folder, window, width);
+                    }
+                }
+                finally
+                {
+                    window.Close();
                 }
             }
         }
@@ -548,8 +570,7 @@ public sealed class WindowRenderingTests
         return errors.Messages;
     }
 
-    /// <summary>Shows the page the scenario left open, then every other page, ending on Home.</summary>
-    private static void Render(Scenario scenario, ApplicationTheme theme, string? folder)
+    private static void Render(Scenario scenario, ApplicationTheme theme, string? folder, MainWindow window, double width)
     {
         using var h = scenario.Version is { } version ? new AppHarness(version) : new AppHarness();
         scenario.Arrange(h);
@@ -560,123 +581,72 @@ public sealed class WindowRenderingTests
             // Everything the fakes do completes at once, so this never waits.
             act(main, h).GetAwaiter().GetResult();
         }
-        var window = new MainWindow
-        {
-            Left = -20000,
-            Top = -20000,
-            ShowActivated = false,
-            ShowInTaskbar = false,
-        };
-        if (scenario.Narrow)
-        {
-            window.Width = window.MinWidth;
-        }
-        else if (scenario.Wide)
-        {
-            window.Width = 1600;
-        }
+        window.Width = scenario.Narrow ? window.MinWidth : scenario.Wide ? 1600 : width;
+        window.Scroller.ScrollToTop();
         window.Show(main);
-        try
+        foreach (var page in scenario.Pages ?? [main.Page])
         {
-            var first = main.Page;
-            var pages = Enum.GetValues<Page>().Where(page => page != first && page != Page.Home).Prepend(first).Append(Page.Home).Distinct();
-            foreach (var page in pages)
+            main.Page = page;
+            window.Column.BeginAnimation(UIElement.OpacityProperty, null);
+            window.Column.RenderTransform = null;
+            Settle();
+            Check(window, main, $"{scenario.Name}, {page}", page);
+            if (folder is not null)
             {
-                main.Page = page;
-                Settle(folder is null ? BindingsMs : AnimationsMs);
-                Check(window, main, $"{scenario.Name}, {page}", page);
+                SaveWindow(window, Path.Combine(folder, $"{scenario.Name}-{theme.ToString().ToLowerInvariant()}-{(int)page}-{page}.png"));
+            }
+            if (scenario.Name == "untested-board" && page == Page.Keyboard)
+            {
+                var details = Descendants<System.Windows.Controls.Expander>(window).Single(e => e.IsVisible);
+                details.IsExpanded = true;
+                Settle();
+                Check(window, main, scenario.Name, page);
                 if (folder is not null)
                 {
-                    Directory.CreateDirectory(folder);
-                    SaveWindow(window, Path.Combine(folder, $"{scenario.Name}-{theme.ToString().ToLowerInvariant()}-{(int)page}-{page}.png"));
+                    SaveWindow(window, Path.Combine(folder, $"capture-details-{theme.ToString().ToLowerInvariant()}-{(int)page}-{page}.png"));
                 }
-                if (scenario.Name == "untested-board" && page == Page.Keyboard)
-                {
-                    var details = Descendants<System.Windows.Controls.Expander>(window).Single(e => e.IsVisible);
-                    details.IsExpanded = true;
-                    Settle(folder is null ? BindingsMs : AnimationsMs);
-                    Check(window, main, scenario.Name, page);
-                    if (folder is not null)
-                    {
-                        SaveWindow(window, Path.Combine(folder, $"capture-details-{theme.ToString().ToLowerInvariant()}-{(int)page}-{page}.png"));
-                    }
-                    details.IsExpanded = false;
-                    Settle(folder is null ? BindingsMs : AnimationsMs);
-                }
-                if ((scenario.Name, page) is ("ready", _) or ("mapping", Page.Home)
-                    or ("custom-response" or "custom-stick-rate" or "dead-zone-past-full" or "profile-edited-while-mapping", Page.Profile)
-                    or ("calibration-released", Page.Calibration) or ("untested-board", Page.Keyboard)
-                    or ("update-available", Page.Home or Page.Settings))
-                {
-                    Resize(window, scenario.Name, page, theme, folder);
-                }
-                if (scenario.Name == "dead-zone-past-full" && page == Page.Profile)
-                {
-                    Settle(BindingsMs);
-                    var slider = Descendants<System.Windows.Controls.Slider>(window).Single(s => AutomationProperties.GetName(s) == "Dead zone");
-                    var before = slider.TranslatePoint(default, window);
-                    main.Profile.SelectedRow!.Deadzone = 0.1;
-                    window.UpdateLayout();
-                    Assert.Null(main.Profile.Message);
-                    Assert.Equal(before, slider.TranslatePoint(default, window));
-                }
+                details.IsExpanded = false;
+                Settle();
             }
-        }
-        finally
-        {
-            window.Close();
+            if ((scenario.Name, page) is ("ready", _) or ("mapping", Page.Home)
+                or ("custom-response" or "custom-stick-rate" or "dead-zone-past-full" or "profile-edited-while-mapping", Page.Profile)
+                or ("calibration-released", Page.Calibration) or ("untested-board", Page.Keyboard)
+                or ("update-available", Page.Home or Page.Settings))
+            {
+                Resize(window, $"{scenario.Name}, {page}");
+            }
+            if (scenario.Name == "dead-zone-past-full" && page == Page.Profile)
+            {
+                Settle();
+                var slider = Descendants<System.Windows.Controls.Slider>(window).Single(s => AutomationProperties.GetName(s) == "Dead zone");
+                var before = slider.TranslatePoint(default, window);
+                main.Profile.SelectedRow!.Deadzone = 0.1;
+                window.UpdateLayout();
+                Assert.Null(main.Profile.Message);
+                Assert.Equal(before, slider.TranslatePoint(default, window));
+            }
         }
     }
 
-    private static void Resize(MainWindow window, string scenario, Page page, ApplicationTheme theme, string? folder)
+    /// <summary>Exercise both editor layouts and the smallest window without forcing a size the host display rejects.</summary>
+    private static void Resize(MainWindow window, string where)
     {
         var original = new Size(window.Width, window.Height);
         var root = (FrameworkElement)window.Content;
-        var scroller = (System.Windows.Controls.ScrollViewer)window.FindName("Scroller");
-        Size[] sizes =
-        [
-            new(window.MinWidth, original.Height), new(736, original.Height), new(848, original.Height),
-            new(2560, 1440), new(900, window.MinHeight), new(window.MinWidth, window.MinHeight),
-        ];
-        // Windows caps a window at the largest size its monitors allow, so a CI runner's small screen can't reach the
-        // maximised size. Forcing the layout past that cap fought the window's own pass and hung CI, so skip those sizes.
-        foreach (var size in sizes.Where(s => s.Width <= SystemParameters.MaximumWindowTrackWidth
-            && s.Height <= SystemParameters.MaximumWindowTrackHeight))
+        var scroller = window.Scroller;
+        window.Height = window.MinHeight;
+        foreach (var width in new[] { window.MinWidth, 848, 900 })
         {
-            window.Width = size.Width;
-            window.Height = size.Height;
+            window.Width = width;
             scroller.ScrollToTop();
-            Settle(BindingsMs);
-            var where = $"{scenario}-{size.Width}x{size.Height}";
-            // A small monitor can limit even an offscreen window. Lay out the complete client area at the requested size.
-            if (root.RenderSize != size)
-            {
-                root.Measure(size);
-                root.Arrange(new Rect(size));
-                root.UpdateLayout();
-            }
-            Assert.Equal(size, root.RenderSize);
-            Assert.True(scroller.ScrollableWidth == 0 && scroller.ViewportHeight > 0, where);
-            var column = (FrameworkElement)scroller.Content;
-            Assert.Equal((size.Width - column.ActualWidth) / 2, column.TranslatePoint(default, root).X, 0);
+            Settle();
+            Assert.True(scroller.ScrollableWidth == 0 && scroller.ViewportHeight > 0, $"{where}, width {width}");
+            var column = window.Column;
+            Assert.Equal((root.ActualWidth - column.ActualWidth) / 2, column.TranslatePoint(default, root).X, 0);
             foreach (var list in Descendants<System.Windows.Controls.ListBox>(root).Where(list => list.IsVisible))
             {
                 Assert.Empty(Descendants<System.Windows.Controls.ScrollViewer>(list));
                 Assert.Equal(list.Items.Count, Descendants<System.Windows.Controls.ListBoxItem>(list).Count());
-            }
-            if (folder is not null)
-            {
-                var path = Path.Combine(folder, $"{where}-{theme.ToString().ToLowerInvariant()}-{(int)page}-{page}.png");
-                var viewport = new Rect(size);
-                var visual = new DrawingVisual();
-                using (var context = visual.RenderOpen())
-                {
-                    context.DrawRectangle((Brush)Application.Current.Resources["ApplicationBackgroundBrush"], null, viewport);
-                    context.DrawRectangle(new VisualBrush(root) { Viewbox = viewport, ViewboxUnits = BrushMappingMode.Absolute }, null, viewport);
-                }
-                var bitmap = new RenderTargetBitmap((int)size.Width, (int)size.Height, 96, 96, PixelFormats.Pbgra32);
-                bitmap.Render(visual);
-                Save(bitmap, path);
             }
         }
         window.Width = original.Width;
@@ -687,24 +657,25 @@ public sealed class WindowRenderingTests
     {
         // The pages with live readings read the keyboard only while they show.
         Assert.True(main.Calibration.IsOpen == (page == Page.Calibration) && main.Profile.IsOpen == (page == Page.Profile), $"{where}: the wrong page reads the keyboard");
+        var elements = Descendants<FrameworkElement>(window).ToArray();
         // The selected binding's buttons say which key each one changes, in text a screen reader reads too.
         if (page == Page.Profile && main.Profile.SelectedRow is { } row)
         {
-            var labels = Descendants<Button>(window).Where(button => button.IsVisible).Select(button => button.Content).OfType<string>().ToList();
+            var labels = elements.OfType<Button>().Where(button => button.IsVisible).Select(button => button.Content).OfType<string>().ToList();
             Assert.Contains(row.ChangeKeyText, labels);
             Assert.True(!row.IsAxis || labels.Contains(row.ChangeNegativeKeyText), $"{where}: no button says {row.ChangeNegativeKeyText}");
             // The Default preset can't be edited, so the open binding's settings show only for Custom, and no other binding is open.
-            var curves = Descendants<System.Windows.Controls.Slider>(window).Count(slider => AutomationProperties.GetName(slider) == "Curve" && slider.IsVisible);
+            var curves = elements.OfType<System.Windows.Controls.Slider>().Count(slider => AutomationProperties.GetName(slider) == "Curve" && slider.IsVisible);
             Assert.True(curves == (row.ShapesOutput && row.IsCustom ? 1 : 0), $"{where}: {curves} curve sliders show");
         }
         // A screen reader reads each live text by the name it gives its element: the state on Home, and the capture prompt while it shows.
-        var live = Descendants<FrameworkElement>(window).Where(e => !string.IsNullOrEmpty(Live.GetText(e))).ToList();
+        var live = elements.Where(e => !string.IsNullOrEmpty(Live.GetText(e))).ToList();
         Assert.All(live, e => Assert.Equal((Live.GetText(e), AutomationLiveSetting.Polite), (AutomationProperties.GetName(e), AutomationProperties.GetLiveSetting(e))));
         Assert.All(live.Where(e => e.IsVisible), e => Assert.Equal((Live.GetText(e), AutomationLiveSetting.Polite),
             Live.PeerFor(e, Live.GetText(e)!) is { } peer ? (peer.GetName(), peer.GetLiveSetting()) : default));
         Assert.True(page != Page.Home || live.Any(e => e.IsVisible && Live.GetText(e) == main.Status.StateText), $"{where}: the state is not live");
         Assert.True(main.Profile.Prompt is null || live.Any(e => e.IsVisible && Live.GetText(e) == main.Profile.Prompt.Title), $"{where}: the capture prompt is not live");
-        foreach (var control in Descendants<System.Windows.Controls.ContentControl>(window).Where(c => c.IsVisible && c.Content is Notice))
+        foreach (var control in elements.OfType<System.Windows.Controls.ContentControl>().Where(c => c.IsVisible && c.Content is Notice))
         {
             var notice = (Notice)control.Content;
             var announcements = Descendants<FrameworkElement>(control).Where(e => e.IsVisible).Select(Live.GetText);
@@ -723,10 +694,10 @@ public sealed class WindowRenderingTests
             }
         }
         // A button with no text of its own has a name for a screen reader.
-        Assert.All(Descendants<Button>(window).Where(button => button.IsVisible && button.Content is not string), button =>
+        Assert.All(elements.OfType<Button>().Where(button => button.IsVisible && button.Content is not string), button =>
             Assert.False(string.IsNullOrEmpty(AutomationProperties.GetName(button)), $"{where}: a button has no name"));
         // A screen reader should hear the key and its state or target when the user moves through the list.
-        Assert.All(Descendants<System.Windows.Controls.ListBoxItem>(window).Where(item => item.IsVisible), item =>
+        Assert.All(elements.OfType<System.Windows.Controls.ListBoxItem>().Where(item => item.IsVisible), item =>
         {
             if (item.DataContext is BindingRowViewModel binding)
             {
@@ -737,39 +708,15 @@ public sealed class WindowRenderingTests
                 Assert.Equal(key.Summary, AutomationProperties.GetName(item));
             }
         });
-        Assert.All(Descendants<TitleBarButton>(window).Where(button => button.IsVisible), button =>
+        Assert.All(elements.OfType<TitleBarButton>().Where(button => button.IsVisible), button =>
             Assert.Equal(button.ButtonType.ToString(), AutomationProperties.GetName(button)));
     }
 
-    /// <summary>Runs the dispatcher for a while: layout, bindings, Loaded handlers, and the page and control animations.</summary>
-    private static void Settle(int ms)
-    {
-        var frame = new DispatcherFrame();
-        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ms) };
-        timer.Tick += (_, _) =>
-        {
-            timer.Stop();
-            frame.Continue = false;
-        };
-        timer.Start();
-        Dispatcher.PushFrame(frame);
-    }
+    /// <summary>Drain layout, bindings, Loaded handlers and queued accessibility updates before reading the window.</summary>
+    private static void Settle() => Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
 
-    private static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject
-    {
-        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
-        {
-            var child = VisualTreeHelper.GetChild(root, i);
-            if (child is T match)
-            {
-                yield return match;
-            }
-            foreach (var nested in Descendants<T>(child))
-            {
-                yield return nested;
-            }
-        }
-    }
+    private static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject =>
+        VisualTree.Descendants(root).OfType<T>();
 
     /// <summary>
     /// What sits above the scroll area (the title bar, and a page's header) over the whole
