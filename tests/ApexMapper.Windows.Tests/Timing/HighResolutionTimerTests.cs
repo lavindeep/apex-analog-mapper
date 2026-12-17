@@ -16,11 +16,12 @@ public class HighResolutionTimerTests
         // The next period is well beyond the test timeout. Only Stop can release the waiter in time.
         using var timer = new HighResolutionTimer(10_000);
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var waiter = Task.Run(() =>
+        // The test needs a pool worker to call Stop even while the native wait is blocked.
+        var waiter = Task.Factory.StartNew(() =>
         {
             started.SetResult();
             return timer.WaitNext();
-        }, TestContext.Current.CancellationToken);
+        }, TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         await started.Task.WaitAsync(TestContext.Current.CancellationToken);
         timer.Stop();
 
