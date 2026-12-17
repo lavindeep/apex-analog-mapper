@@ -14,20 +14,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  inputs:
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    outputs:
-      verified: ${{ steps.previous.outputs.verified }}
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: pwsh
     steps:
       - name: Find a tested build with the same inputs
         id: previous
+        if: github.run_attempt == '1'
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: bash
+        shell: node {0}
         run: |
-          node --input-type=module <<'JS'
-          import { appendFileSync } from 'node:fs'
+          const { appendFileSync } = require('node:fs')
           const env = process.env
           async function get(path) {
             const response = await fetch(`${env.GITHUB_API_URL}/repos/${env.GITHUB_REPOSITORY}/${path}`, {
@@ -44,7 +45,7 @@ jobs:
             const docs = ['docs', 'README.md', 'CONTRIBUTING.md', 'SECURITY.md', 'AGENTS.md']
             return JSON.stringify(tree.filter(f => !docs.includes(f.path)).map(f => [f.path, f.mode, f.sha]))
           }
-          try {
+          async function findBuild() {
             const [{ workflow_runs }, { artifacts }, current] = await Promise.all([
               get('actions/workflows/ci.yml/runs?status=success&per_page=20&exclude_pull_requests=true'),
               get('actions/artifacts?per_page=60'), inputs(env.GITHUB_SHA)
@@ -71,26 +72,20 @@ jobs:
               }
               break
             }
-          } catch (error) {
-            console.warn('Running Windows CI because the previous build could not be verified.', error.message)
           }
-          JS
-
-  build:
-    needs: inputs
-    if: ${{ !cancelled() && needs.inputs.outputs.verified != 'true' }}
-    runs-on: windows-latest
-    timeout-minutes: 10
-    defaults:
-      run:
-        shell: pwsh
-    steps:
+          findBuild().catch(error => {
+            console.warn('Running Windows CI because the previous build could not be verified.', error.message)
+          })
       - uses: actions/checkout@v4
+        if: steps.previous.outputs.verified != 'true'
         with:
           persist-credentials: false
       - name: Build
+        if: steps.previous.outputs.verified != 'true'
         run: dotnet build ApexAnalogMapper.slnx -c Release
       - name: Test and pack
+        id: tests
+        if: steps.previous.outputs.verified != 'true'
         env:
           APEX_SCREENSHOTS: ${{ runner.temp }}\screenshots
         run: |
@@ -106,7 +101,7 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Receive-Job $pack -Wait -AutoRemoveJob
       - name: Upload window screenshots
-        if: always()
+        if: ${{ !cancelled() && (steps.tests.outcome == 'success' || steps.tests.outcome == 'failure') }}
         uses: actions/upload-artifact@v4
         with:
           name: window-screenshots-${{ github.run_number }}
@@ -115,6 +110,7 @@ jobs:
           if-no-files-found: error
           compression-level: 0
       - name: Upload package for ${{ github.sha }}
+        if: steps.tests.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: apex-analog-mapper-ci-${{ github.run_number }}
