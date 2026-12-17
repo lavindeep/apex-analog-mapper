@@ -18,7 +18,7 @@
   </UserControl.Resources>
 
   <StackPanel>
-    <ui:TextBlock Style="{StaticResource Stat}" Text="{Binding Summary}" views:Live.Text="{Binding Summary}" />
+    <ui:TextBlock Style="{StaticResource SectionTitle}" Margin="0" Text="{Binding Summary}" views:Live.Text="{Binding Summary}" />
     <ui:TextBlock Style="{StaticResource Caption}" Margin="{StaticResource AboveCaption}" Text="{Binding KeysNote}" views:Live.Text="{Binding KeysNote}"
                   Visibility="{Binding KeysNote, Converter={StaticResource ShowWhenPresent}}" />
     <Border Style="{StaticResource Panel}" Margin="{StaticResource AboveAction}" Visibility="{Binding Blocker, Converter={StaticResource ShowWhenPresent}}">
@@ -29,13 +29,12 @@
         <ui:Button DockPanel.Dock="Right" Margin="16,0,0,0" Style="{StaticResource PrimaryButton}" Content="Open Profile"
                    Command="{Binding DataContext.OpenProfile, RelativeSource={RelativeSource AncestorType=Window}}"
                    Visibility="{Binding BlockerOpensProfile, Converter={StaticResource ShowWhenTrue}}" />
-        <ui:TextBlock Style="{StaticResource Body}" VerticalAlignment="Center" Text="{Binding Blocker}" views:Live.Text="{Binding Blocker}" />
+        <ContentControl Style="{StaticResource MessageRow}" Content="{Binding BlockerMessage}" />
       </DockPanel>
     </Border>
-    <ui:InfoBar Style="{StaticResource Warning}" Message="{Binding Problem}" views:Live.Text="{Binding Problem}"
-                Visibility="{Binding Problem, Converter={StaticResource ShowWhenPresent}}" />
-    <ui:InfoBar Style="{StaticResource Warning}" Severity="Error" Message="{Binding SensorProblem}" views:Live.Text="{Binding SensorProblem}"
-                Visibility="{Binding SensorProblem, Converter={StaticResource ShowWhenPresent}}" />
+    <Border Style="{StaticResource Panel}" Margin="{StaticResource AboveAction}" Visibility="{Binding Problem, Converter={StaticResource ShowWhenPresent}}">
+      <ContentControl Style="{StaticResource MessageRow}" Content="{Binding Problem}" />
+    </Border>
 
     <DockPanel Margin="0,16,0,0" Visibility="{Binding ShowsKeys, Converter={StaticResource ShowWhenTrue}}">
       <Border x:Name="ListPanel" Style="{StaticResource Panel}" Padding="4" VerticalAlignment="Top">
@@ -90,7 +89,7 @@
             <Border Style="{StaticResource Keycap}">
               <ui:TextBlock Style="{StaticResource KeycapText}" Text="{Binding Name}" />
             </Border>
-            <ui:TextBlock Style="{StaticResource Stat}" Margin="4,0,0,0" VerticalAlignment="Center" Text="Sensor reading" />
+            <ui:TextBlock Style="{StaticResource RowTitle}" Margin="4,0,0,0" VerticalAlignment="Center" Text="Sensor reading" />
             <ui:TextBlock Style="{StaticResource Stat}" VerticalAlignment="Center" HorizontalAlignment="Right" Text="{Binding ReadingText}" />
           </DockPanel>
           <!-- The reading changes every tick. Screen readers can query it without announcing each sample. -->
@@ -132,11 +131,10 @@
                         Visibility="{Binding ShowsStatus, Converter={StaticResource ShowWhenTrue}}" />
           <ui:TextBlock Style="{StaticResource Caption}" Margin="{StaticResource AboveCaption}" Text="{Binding WaitingText}" views:Live.Text="{Binding WaitingText}"
                         Visibility="{Binding WaitingText, Converter={StaticResource ShowWhenPresent}}" />
-          <DockPanel x:Name="StepMessage" Focusable="True" KeyboardNavigation.IsTabStop="False"
-                     Margin="{StaticResource AboveAction}" Visibility="{Binding Message, Converter={StaticResource ShowWhenPresent}}">
-            <ui:ProgressRing Width="16" Height="16" Margin="0,0,8,0" Style="{StaticResource Busy}" Visibility="{Binding IsBusy, Converter={StaticResource ShowWhenTrue}}" />
-            <ui:TextBlock Style="{StaticResource RowTitle}" Text="{Binding Message}" views:Live.Text="{Binding Message}" />
-          </DockPanel>
+          <ContentControl Style="{StaticResource DividedMessage}" Content="{Binding ReadingNotice}" />
+          <ContentControl Style="{StaticResource DividedMessage}" Content="{Binding DataContext.SensorProblem, RelativeSource={RelativeSource AncestorType=views:CalibrationPage}}" />
+          <ContentControl x:Name="StepMessage" Style="{StaticResource DividedMessage}" Content="{Binding Message}"
+                          Focusable="True" KeyboardNavigation.IsTabStop="False" />
           <StackPanel Margin="{StaticResource AboveAction}" Visibility="{Binding ShowsSteps, Converter={StaticResource ShowWhenTrue}}">
             <Border Style="{StaticResource Divider}" />
             <DockPanel Style="{StaticResource Row}">
@@ -165,7 +163,7 @@
                   </Style>
                 </ui:Button.Style>
               </ui:Button>
-              <ui:TextBlock Style="{StaticResource Body}" VerticalAlignment="Center" Text="{Binding Name, StringFormat='Release {0}.'}" />
+              <ui:TextBlock Style="{StaticResource Body}" VerticalAlignment="Center" Text="{Binding Name, StringFormat='Release {0}'}" />
             </DockPanel>
             <Border Style="{StaticResource Divider}" />
             <DockPanel Style="{StaticResource Row}">
@@ -188,7 +186,7 @@
                   </Style>
                 </ui:Button.Style>
               </ui:Button>
-              <ui:TextBlock Style="{StaticResource Body}" VerticalAlignment="Center" Text="{Binding Name, StringFormat='Hold {0} all the way down.'}" />
+              <ui:TextBlock Style="{StaticResource Body}" VerticalAlignment="Center" Text="{Binding Name, StringFormat='Hold {0} all the way down'}" />
             </DockPanel>
             <Border Style="{StaticResource Divider}" />
           </StackPanel>

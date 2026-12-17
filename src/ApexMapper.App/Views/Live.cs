@@ -23,7 +23,7 @@ public static class Live
 
     /// <summary>
     /// What announces <paramref name="text"/>: the element's own automation peer, or for an
-    /// element with none, such as WPF-UI's InfoBar, the text block inside it that shows the
+    /// element with none, the text block inside it that shows the
     /// text, made live too. Null until the text is laid out.
     /// </summary>
     public static AutomationPeer? PeerFor(UIElement element, string text)

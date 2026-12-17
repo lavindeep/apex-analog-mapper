@@ -80,14 +80,14 @@ public sealed class MainViewModelTests : IDisposable
         main.GoHome.Execute(null);
 
         Assert.False(main.Keyboard.IsChecking);
-        Assert.Equal("Leaving Keyboard stopped the check. Try again.", main.Keyboard.CheckText);
+        Assert.Equal(new Notice(Severity.Warning, "Leaving Keyboard stopped the check", "Check again"), main.Keyboard.CheckMessage);
 
         main.Page = Page.Keyboard;
         main.Keyboard.Check.Execute(null);
         main.OnDeactivated();
 
         Assert.False(main.Keyboard.IsChecking);
-        Assert.Equal("Switching windows stopped the check. Try again.", main.Keyboard.CheckText);
+        Assert.Equal(new Notice(Severity.Warning, "Switching windows stopped the check", "Check again"), main.Keyboard.CheckMessage);
     }
 
     [Fact]
@@ -133,7 +133,7 @@ otepad.exe", Elevation.Visible),
         _h.Keys.Press(DefaultProfiles.Key.W, device: 2);
         main.Tick();
 
-        Assert.Contains(main.Status.Notes, w => w.Contains("another keyboard", StringComparison.Ordinal));
+        Assert.Contains(main.Status.Notes, w => w.Title.Contains("another keyboard", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -165,13 +165,13 @@ otepad.exe", Elevation.Visible),
         w.SetReleased.Execute(null);
         _h.Keys.Press(DefaultProfiles.Key.W);
         TickFor(main, CalibrationViewModel.ReleasedMs);
-        Assert.StartsWith("W was pressed", w.Message);
+        Assert.StartsWith("W was pressed", w.Message?.Title);
 
         // W came up behind the lock screen, so its key-up never came.
         main.OnActivated();
         w.SetReleased.Execute(null);
         TickFor(main, CalibrationViewModel.ReleasedMs);
-        Assert.StartsWith("Released 850", w.Message);
+        Assert.StartsWith("Released 850", w.Message?.Title);
     }
 
     [Fact]

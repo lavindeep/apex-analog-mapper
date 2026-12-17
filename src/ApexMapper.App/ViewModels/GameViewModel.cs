@@ -87,7 +87,7 @@ public sealed class GameViewModel : ObservableObject
     };
 
     /// <summary>How to choose a game or unlock the list.</summary>
-    public string? RowText => !CanChoose ? "Stop mapping to change games."
+    public string? RowText => !CanChoose ? "Stop mapping to change games"
         : _selected is null ? "Game missing? Launch it and refresh."
         : null;
 
@@ -95,8 +95,8 @@ public sealed class GameViewModel : ObservableObject
     /// For a game in a Steam library, turning off Steam Input, since Steam can hide or remap
     /// the controller. The row's own line says how to choose a game.
     /// </summary>
-    public string? Hint => _selected is { } game && game.ImagePath.Contains(@"\steamapps\", StringComparison.OrdinalIgnoreCase)
-        ? "Turn off Steam Input for this game. Steam may hide or remap the controller."
+    public Notice? Hint => _selected is { } game && game.ImagePath.Contains(@"\steamapps\", StringComparison.OrdinalIgnoreCase)
+        ? new(Severity.Info, "Turn off Steam Input for this game", "Steam may hide or remap the controller")
         : null;
 
     /// <summary>

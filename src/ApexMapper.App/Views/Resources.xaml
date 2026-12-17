@@ -11,6 +11,7 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=mscorlib"
                     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                    xmlns:vm="clr-namespace:ApexMapper.App.ViewModels"
                     xmlns:views="clr-namespace:ApexMapper.App.Views">
   <ResourceDictionary.MergedDictionaries>
     <ui:ThemesDictionary Theme="Dark" />
@@ -178,9 +179,8 @@
   </Style>
 
   <!-- Secondary context in the game picker. -->
-  <Style x:Key="CardSummary" TargetType="ui:TextBlock">
-    <Setter Property="FontTypography" Value="Caption" />
-    <Setter Property="Appearance" Value="Secondary" />
+  <Style x:Key="CardSummary" TargetType="ui:TextBlock" BasedOn="{StaticResource Caption}">
+    <Setter Property="TextWrapping" Value="NoWrap" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
 
@@ -200,8 +200,7 @@
   </Style>
 
   <!-- A label above a control in the editors. -->
-  <Style x:Key="FieldLabel" TargetType="ui:TextBlock" BasedOn="{StaticResource Body}">
-    <Setter Property="FontWeight" Value="SemiBold" />
+  <Style x:Key="FieldLabel" TargetType="ui:TextBlock" BasedOn="{StaticResource RowTitle}">
     <Setter Property="Margin" Value="0,12,0,4" />
   </Style>
 
@@ -216,8 +215,7 @@
     <Setter Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style x:Key="KeycapText" TargetType="ui:TextBlock">
-    <Setter Property="FontTypography" Value="BodyStrong" />
+  <Style x:Key="KeycapText" TargetType="ui:TextBlock" BasedOn="{StaticResource RowTitle}">
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="HorizontalAlignment" Value="Center" />
   </Style>
@@ -247,11 +245,65 @@
     <Setter Property="MinHeight" Value="24" />
   </Style>
 
-  <!-- A warning that stays until its cause goes: no close button. -->
-  <Style x:Key="Warning" TargetType="ui:InfoBar" BasedOn="{StaticResource {x:Type ui:InfoBar}}">
-    <Setter Property="Severity" Value="Warning" />
-    <Setter Property="IsOpen" Value="True" />
-    <Setter Property="IsClosable" Value="False" />
+  <Style x:Key="MessageIcon" TargetType="ui:SymbolIcon">
+    <Setter Property="FontSize" Value="16" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="Margin" Value="0,0,8,0" />
+    <Setter Property="Symbol" Value="Info24" />
+    <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+  </Style>
+  <DataTemplate DataType="{x:Type vm:Notice}">
+    <DockPanel>
+      <ui:SymbolIcon x:Name="Icon" Style="{StaticResource MessageIcon}" />
+      <ui:ProgressRing x:Name="Spinner" Style="{StaticResource Busy}" Width="16" Height="16"
+                       Margin="0,0,8,0" VerticalAlignment="Top" Visibility="Collapsed" />
+      <StackPanel>
+        <ui:TextBlock Style="{StaticResource RowTitle}" Text="{Binding Title}" views:Live.Text="{Binding SpokenTitle}" />
+        <ui:TextBlock Style="{StaticResource Caption}" Margin="{StaticResource AboveCaption}" Text="{Binding Detail}"
+                      views:Live.Text="{Binding Detail}" Visibility="{Binding Detail, Converter={StaticResource ShowWhenPresent}}" />
+      </StackPanel>
+    </DockPanel>
+    <DataTemplate.Triggers>
+      <DataTrigger Binding="{Binding Severity}" Value="{x:Static vm:Severity.Warning}">
+        <Setter TargetName="Icon" Property="Symbol" Value="Warning24" />
+        <Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+      </DataTrigger>
+      <DataTrigger Binding="{Binding Severity}" Value="{x:Static vm:Severity.Error}">
+        <Setter TargetName="Icon" Property="Symbol" Value="DismissCircle24" />
+        <Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+      </DataTrigger>
+      <DataTrigger Binding="{Binding Severity}" Value="{x:Static vm:Severity.Success}">
+        <Setter TargetName="Icon" Property="Symbol" Value="CheckmarkCircle24" />
+        <Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+      </DataTrigger>
+      <DataTrigger Binding="{Binding Severity}" Value="{x:Static vm:Severity.Busy}">
+        <Setter TargetName="Icon" Property="Visibility" Value="Collapsed" />
+        <Setter TargetName="Spinner" Property="Visibility" Value="Visible" />
+      </DataTrigger>
+    </DataTemplate.Triggers>
+  </DataTemplate>
+  <Style x:Key="MessageRow" TargetType="ContentControl">
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ContentControl">
+          <Border Padding="{TemplateBinding Padding}" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}">
+            <ContentPresenter />
+          </Border>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+    <Style.Triggers>
+      <Trigger Property="Content" Value="{x:Null}">
+        <Setter Property="Visibility" Value="Collapsed" />
+      </Trigger>
+    </Style.Triggers>
+  </Style>
+  <Style x:Key="DividedMessage" TargetType="ContentControl" BasedOn="{StaticResource MessageRow}">
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
     <Setter Property="Margin" Value="0,8,0,0" />
+    <Setter Property="Padding" Value="0,8,0,0" />
   </Style>
 </ResourceDictionary>

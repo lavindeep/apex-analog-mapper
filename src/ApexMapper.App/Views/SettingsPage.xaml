@@ -9,17 +9,14 @@
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance vm:SetupViewModel}">
   <StackPanel>
+    <ui:TextBlock Style="{StaticResource SectionTitle}" Margin="0,0,0,12" Text="Controller driver" />
     <Border Style="{StaticResource Panel}" Padding="16,0">
       <StackPanel>
         <DockPanel Style="{StaticResource Row}">
           <ui:Button DockPanel.Dock="Right" Margin="16,0,0,0" Style="{StaticResource PrimaryButton}" Icon="{ui:SymbolIcon Open24}"
                      Content="Open ViGEmBus releases" Command="{Binding OpenDriverPage}" IsVisibleChanged="OnButtonVisibleChanged"
                      Visibility="{Binding DriverMissing, Converter={StaticResource ShowWhenTrue}}" />
-          <StackPanel VerticalAlignment="Center">
-            <ui:TextBlock Style="{StaticResource RowTitle}" Text="Controller driver" />
-            <ui:TextBlock Style="{StaticResource Caption}" views:Live.Text="{Binding DriverText}"
-                          Text="{Binding DriverText}" />
-          </StackPanel>
+          <ContentControl Style="{StaticResource MessageRow}" Content="{Binding DriverStatus}" />
         </DockPanel>
       </StackPanel>
     </Border>
@@ -31,15 +28,12 @@
             <ui:Button x:Name="UpdateButton" Style="{StaticResource UpdateAction}" Content="{Binding ActText}" Command="{Binding Act}" IsVisibleChanged="OnButtonVisibleChanged"
                        AutomationProperties.HelpText="{Binding Spoken, TargetNullValue=''}"
                        Visibility="{Binding ActText, Converter={StaticResource ShowWhenPresent}}" />
-            <ui:ProgressRing Width="20" Height="20" HorizontalAlignment="Right" Style="{StaticResource Busy}"
-                             Visibility="{Binding IsBusy, Converter={StaticResource ShowWhenTrue}}" />
             <ui:Button x:Name="ReleasesButton" Style="{StaticResource SecondaryButton}" Icon="{ui:SymbolIcon Open24}" Content="Open GitHub releases" Command="{Binding OpenReleases}"
                        Visibility="{Binding ShowsReleases, Converter={StaticResource ShowWhenTrue}}" />
           </Grid>
           <StackPanel VerticalAlignment="Center">
             <ui:TextBlock Style="{StaticResource RowTitle}" Text="{Binding VersionText}" />
-            <ui:TextBlock Style="{StaticResource Caption}" views:Live.Text="{Binding Spoken}" Visibility="{Binding Text, Converter={StaticResource ShowWhenPresent}}"
-                          Text="{Binding Text}" />
+            <ContentControl Style="{StaticResource MessageRow}" Margin="0,8,0,0" Content="{Binding Status}" />
           </StackPanel>
         </DockPanel>
         <StackPanel Visibility="{Binding CanUpdate, Converter={StaticResource ShowWhenTrue}}">
@@ -51,7 +45,7 @@
             <StackPanel VerticalAlignment="Center">
               <ui:TextBlock Style="{StaticResource RowTitle}" Text="Check for updates on startup" />
               <ui:TextBlock Style="{StaticResource Caption}" x:Name="LaunchText"
-                            Text="Checks GitHub at most once every six hours." />
+                            Text="Checks GitHub at most once every six hours" />
             </StackPanel>
           </DockPanel>
         </StackPanel>
@@ -79,7 +73,7 @@
           <StackPanel VerticalAlignment="Center">
             <ui:TextBlock Style="{StaticResource RowTitle}" Text="Data folder" />
             <ui:TextBlock Style="{StaticResource Caption}"
-                          Text="Profiles, calibration, settings and logs stay here after uninstall." />
+                          Text="Profiles, calibration, settings and logs stay here after uninstall" />
           </StackPanel>
         </DockPanel>
       </StackPanel>
@@ -91,7 +85,7 @@
           <StackPanel VerticalAlignment="Center">
             <ui:TextBlock Style="{StaticResource RowTitle}" Text="Turn off Steam Input in the game's controller settings" />
             <ui:TextBlock Style="{StaticResource Caption}"
-                          Text="Steam may hide or remap the virtual controller." />
+                          Text="Steam may hide or remap the virtual controller" />
           </StackPanel>
         </DockPanel>
         <Border Style="{StaticResource Divider}" />
@@ -99,7 +93,7 @@
           <StackPanel VerticalAlignment="Center">
             <ui:TextBlock Style="{StaticResource RowTitle}" Text="Start mapping before launching your game" />
             <ui:TextBlock Style="{StaticResource Caption}"
-                          Text="Some games only detect controllers at launch." />
+                          Text="Some games only detect controllers at launch" />
           </StackPanel>
         </DockPanel>
       </StackPanel>

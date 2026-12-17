@@ -55,7 +55,7 @@ public sealed class KeyboardViewModelTests : IDisposable
         var keyboard = Create();
 
         Assert.Equal("Not plugged in", keyboard.Summary);
-        Assert.Equal("Plug in your Apex Pro.", keyboard.Missing);
+        Assert.Equal("Plug in your Apex Pro", keyboard.Missing);
         Assert.True(keyboard.NoBoards);
         Assert.Empty(_h.FirmwareRequests);
     }
@@ -67,7 +67,7 @@ public sealed class KeyboardViewModelTests : IDisposable
         var keyboard = Create();
         Assert.Null(keyboard.Selected);
         Assert.Equal("No keyboard chosen", keyboard.Summary);
-        Assert.Equal("Choose one of the connected keyboards.", keyboard.Missing);
+        Assert.Equal("Choose one of the connected keyboards", keyboard.Missing);
         Assert.Null(_h.Workspace.Board);
         var raised = new List<string?>();
         keyboard.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
@@ -164,7 +164,7 @@ public sealed class KeyboardViewModelTests : IDisposable
         var keyboard = Create();
 
         Assert.Equal("4.20.0 · Not tested yet", keyboard.FirmwareText);
-        Assert.StartsWith("Firmware 4.20.0 is untested but likely to work.", keyboard.FirmwareWarning);
+        Assert.StartsWith("Firmware 4.20.0 is untested but likely to work", keyboard.FirmwareWarning?.Title);
         Assert.True(_h.Workspace.Board!.CanReadSensors);
     }
 
@@ -205,7 +205,7 @@ public sealed class KeyboardViewModelTests : IDisposable
         Assert.False(keyboard.NeedsConsent);
         Assert.False(keyboard.CanCheck);
         Assert.False(_h.Workspace.Board!.CanReadSensors);
-        Assert.StartsWith("Steps 1 and 2 need a firmware reading.", keyboard.CheckBlocked);
+        Assert.StartsWith("Steps 1 and 2 need a firmware reading", keyboard.CheckBlocked?.Title);
         // The reply is still worth sending in.
         Assert.True(keyboard.Export.CanExecute(null));
     }
@@ -242,7 +242,7 @@ public sealed class KeyboardViewModelTests : IDisposable
         keyboard.Tick(rest + 100);
 
         Assert.False(keyboard.IsChecking);
-        Assert.StartsWith("Sensor 16 matches W.", keyboard.CheckText);
+        Assert.StartsWith("Sensor 16 matches W", keyboard.CheckMessage?.Title);
         Assert.Equal("Apex Pro Gen 3 · Sensor check passed", keyboard.Description);
         Assert.True(keyboard.CheckPassed);
         Assert.False(_h.Sensor.Wanted);
@@ -256,7 +256,8 @@ public sealed class KeyboardViewModelTests : IDisposable
         };
         keyboard.Export.Execute(null);
 
-        Assert.Matches(@"^Saved capture\.json in [^.]+\.\nOpen a new issue, complete the prefilled form and attach the file\.", keyboard.ExportText);
+        Assert.Matches(@"^Saved capture\.json in [^.]+$", keyboard.ExportMessage?.Title);
+        Assert.Equal("Open an issue, finish the form and attach the file", keyboard.ExportMessage?.Detail);
         Assert.True(keyboard.Exported);
         // Filled in for the board exported, though it is gone now.
         keyboard.OpenIssue.Execute(null);
@@ -307,7 +308,7 @@ public sealed class KeyboardViewModelTests : IDisposable
     {
         _h.Boards[0] = AppHarness.Gen3Info;
         var keyboard = Create(consented: [AppHarness.Gen3]);
-        Assert.StartsWith("No sensor readings to export.", keyboard.ExportNote);
+        Assert.Equal("Complete step 2 to include sensor readings", keyboard.ExportNote);
 
         // A check cut short before its first reading leaves the note.
         keyboard.Check.Execute(null);
@@ -334,8 +335,8 @@ public sealed class KeyboardViewModelTests : IDisposable
         keyboard.Tick(rest + 100);
 
         Assert.False(keyboard.IsChecking);
-        Assert.Equal("Sensor 17 matches E instead of W.", keyboard.CheckText);
-        Assert.StartsWith("Check again with only W held.", keyboard.NextStep);
+        Assert.Equal("Sensor 17 matches E instead of W", keyboard.CheckMessage?.Title);
+        Assert.StartsWith("Check again with only W held.", keyboard.CheckMessage?.Detail);
         Assert.True(keyboard.CheckPassed);
         Assert.Equal((false, true), (keyboard.CalibrateNext, keyboard.CheckNext));
         Assert.Equal("Step 2 of 3: check the sensors", keyboard.Step2Name);
@@ -355,8 +356,8 @@ public sealed class KeyboardViewModelTests : IDisposable
         keyboard.Tick(rest + KeyboardViewModel.CheckTimeoutMs + 1);
 
         Assert.False(keyboard.IsChecking);
-        Assert.StartsWith("No sensor moved", keyboard.CheckText);
-        Assert.StartsWith("Retry and hold W", keyboard.NextStep);
+        Assert.StartsWith("No sensor moved", keyboard.CheckMessage?.Title);
+        Assert.StartsWith("Retry and hold W", keyboard.CheckMessage?.Detail);
         Assert.Equal((false, true), (keyboard.CalibrateNext, keyboard.CheckNext));
         // The key to hold stays out of the log.
         Assert.Contains("Sensor check: No sensor moved during the check.", _h.Log);
@@ -376,8 +377,8 @@ public sealed class KeyboardViewModelTests : IDisposable
         // The check stopped the poller, and the reply went with it.
         _h.Sensor.Rejected = null;
 
-        Assert.Equal("Unreadable sensor reply.", keyboard.CheckText);
-        Assert.Equal("Retry. If it fails again, share a capture in step 3.", keyboard.NextStep);
+        Assert.Equal("Unreadable sensor reply", keyboard.CheckMessage?.Title);
+        Assert.Equal("Retry. If it fails again, share a capture in step 3.", keyboard.CheckMessage?.Detail);
         Assert.Contains("Sensor check problem: Reply padding was not zero.", _h.Log);
         // Step 2 just ran, so step 3 doesn't send the user back to it.
         Assert.Equal("No sensor readings. The file includes the unreadable reply.", keyboard.ExportNote);
@@ -422,7 +423,7 @@ public sealed class KeyboardViewModelTests : IDisposable
         keyboard.OnKeyboards([]);
         Assert.False(keyboard.IsChecking);
         keyboard.OnKeyboards([AppHarness.Gen3Info]);
-        Assert.Equal("Keyboard disconnected or changed. Check again.", keyboard.CheckText);
+        Assert.Equal(new Notice(Severity.Warning, "Keyboard disconnected or changed", "Check again"), keyboard.CheckMessage);
         _h.Dialogs.SavePath = _h.File("capture.json");
         keyboard.Export.Execute(null);
 
@@ -517,7 +518,7 @@ public sealed class KeyboardViewModelTests : IDisposable
         keyboard.OnKeyboards([]);
         keyboard.OnKeyboards([AppHarness.Gen3Info]);
         Assert.Equal("Apex Pro Gen 3 · Not tested yet", keyboard.Description);
-        Assert.Null(keyboard.CheckText);
+        Assert.Null(keyboard.CheckMessage);
         Assert.False(keyboard.CheckPassed);
         _h.Dialogs.SavePath = _h.File("capture.json");
         keyboard.Export.Execute(null);
@@ -584,7 +585,7 @@ public sealed class KeyboardViewModelTests : IDisposable
         _h.Workspace.Session = SessionState.Starting;
         Assert.False(keyboard.IsChecking);
         Assert.False(_h.Sensor.Wanted);
-        Assert.Equal("Mapping interrupted the check. Try again.", keyboard.CheckText);
+        Assert.Equal(new Notice(Severity.Warning, "Mapping interrupted the check", "Check again"), keyboard.CheckMessage);
     }
 
     [Fact]
@@ -594,7 +595,7 @@ public sealed class KeyboardViewModelTests : IDisposable
 
         var keyboard = Create();
 
-        Assert.Equal("Couldn't read the firmware. Reconnect the keyboard.", keyboard.FirmwareText);
+        Assert.Equal(new Notice(Severity.Error, "Couldn't read the firmware", "Reconnect the keyboard"), keyboard.FirmwareError);
         Assert.False(_h.Workspace.Board!.CanReadSensors);
     }
 }

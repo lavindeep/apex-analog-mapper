@@ -224,9 +224,9 @@ public sealed class BindingRowViewModel : ObservableObject
     /// <summary>The settings show only for a Custom preset.</summary>
     public bool IsCustom => _custom;
 
-    public string PresetText => _custom ? "Choose Default to reset the response."
-        : IsAxis ? "The stick follows key depth without delay or dead zone.\nHold both keys and the last key wins."
-        : "The trigger responds early, without delay or dead zone.";
+    public string PresetText => _custom ? "Choose Default to reset the response"
+        : IsAxis ? "The stick follows key depth without delay or dead zone.\nIf you hold both keys, the last key wins."
+        : "The trigger responds early, without delay or a dead zone";
 
     /// <summary>1 is linear; above 1 is gentle at the start of travel, below 1 eager.</summary>
     public double Exponent
@@ -273,12 +273,9 @@ public sealed class BindingRowViewModel : ObservableObject
     public string OutputName => IsAxis && IsRateMode ? "Stick speed" : "Output";
 
     /// <summary>Why the response cannot be saved, shown in place of the curve.</summary>
-    public string? DeadzoneProblem => ShapesOutput && Deadzone >= Saturation
-        ? $"End the dead zone before {FullName}."
+    public Notice? DeadzoneProblem => ShapesOutput && Deadzone >= Saturation
+        ? new(Severity.Error, $"End the dead zone before {FullName}", $"Lower the dead zone or raise {FullName}")
         : null;
-
-    /// <summary>What the preview shows in place of a curve it cannot draw, or null.</summary>
-    public string? EmptyGraphText => DeadzoneProblem is null ? null : $"Lower the dead zone or raise {FullName} to restore the curve.";
 
     private string FullName => IsAxis && IsRateMode ? "full speed" : "full output";
 
@@ -296,7 +293,7 @@ public sealed class BindingRowViewModel : ObservableObject
 
     public string ModeText => IsRateMode
         ? "Press deeper to move faster. Release to centre the stick."
-        : "Press deeper to tilt the stick further.";
+        : "Press deeper to tilt the stick further";
 
     /// <summary>The graph's screen-reader name.</summary>
     public string GraphName => $"{OutputName} by key depth";
@@ -400,7 +397,6 @@ public sealed class BindingRowViewModel : ObservableObject
         Raise(nameof(Summary));
         Raise(nameof(CustomTag));
         Raise(nameof(DeadzoneProblem));
-        Raise(nameof(EmptyGraphText));
         Raise(nameof(CurveLabel));
         Raise(nameof(CurveText));
         _changed(this);

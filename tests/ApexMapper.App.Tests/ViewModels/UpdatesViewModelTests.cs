@@ -26,17 +26,17 @@ public sealed class UpdatesViewModelTests : IDisposable
 
         var updates = Create();
 
-        Assert.Equal("Version 0.5.1 available. Download now and install on restart.", updates.Text);
+        Assert.Equal(new Notice(Severity.Info, "Version 0.5.1 available", "Download now and install on restart"), updates.Status);
         Assert.Equal("Update", updates.ActText);
         Assert.Equal((_h.Clock, "0.5.1"), (_h.SavedSettings.UpdateCheckedAt, _h.SavedSettings.UpdateFound));
 
         _h.Clock += UpdatesViewModel.CacheFor - TimeSpan.FromMinutes(1);
         _h.Updates.Newest = "0.5.2";
-        Assert.Equal("Version 0.5.1 available. Download now and install on restart.", Create().Text);
+        Assert.Equal(new Notice(Severity.Info, "Version 0.5.1 available", "Download now and install on restart"), Create().Status);
         Assert.Single(_h.Updates.Asked);
 
         _h.Clock += TimeSpan.FromMinutes(1);
-        Assert.Equal("Version 0.5.2 available. Download now and install on restart.", Create().Text);
+        Assert.Equal(new Notice(Severity.Info, "Version 0.5.2 available", "Download now and install on restart"), Create().Status);
         Assert.Equal(2, _h.Updates.Asked.Count);
     }
 
@@ -47,7 +47,7 @@ public sealed class UpdatesViewModelTests : IDisposable
         _h.Updates.Hold = new TaskCompletionSource();
         var setup = new SetupViewModel(_h.Services, _h.Workspace, _h.SavedSettings);
         var updates = setup.Updates;
-        Assert.Equal("Checking for updates.", updates.Text);
+        Assert.Equal(new Notice(Severity.Busy, "Checking for updates"), updates.Status);
         Assert.Null(updates.ActText);
         var raised = new List<string?>();
         setup.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
@@ -57,8 +57,8 @@ public sealed class UpdatesViewModelTests : IDisposable
         _h.Updates.Hold.SetResult();
 
         Assert.Equal("Update", updates.ActText);
-        Assert.Equal("Version 0.5.1 available. Download now and install on restart.", updates.Notice);
-        Assert.Contains(nameof(updates.Text), raised);
+        Assert.Equal(new Notice(Severity.Info, "Version 0.5.1 available", "Download now and install on restart"), updates.Notice);
+        Assert.Contains(nameof(updates.Status), raised);
         Assert.Contains(nameof(updates.Spoken), raised);
         Assert.Contains(nameof(updates.ActText), raised);
         Assert.Contains(nameof(updates.Act), raised);
@@ -82,7 +82,7 @@ public sealed class UpdatesViewModelTests : IDisposable
         var updates = Create();
 
         Assert.Empty(_h.Updates.Asked);
-        Assert.Equal("Up to date.", updates.Text);
+        Assert.Equal(new Notice(Severity.Success, "Up to date"), updates.Status);
         Assert.Equal("Check for updates", updates.ActText);
     }
 
@@ -93,16 +93,16 @@ public sealed class UpdatesViewModelTests : IDisposable
 
         var updates = Create();
 
-        Assert.Null(updates.Text);
+        Assert.Null(updates.Status);
         Assert.Contains("Update check failed: No such host is known.", _h.Log);
         Assert.Null(_h.SavedSettings.UpdateCheckedAt);
 
         updates.Act.Execute(null);
-        Assert.Equal("Can't reach GitHub. Check your connection and try again.", updates.Text);
+        Assert.Equal(new Notice(Severity.Error, "Can't reach GitHub", "Check your connection and try again"), updates.Status);
 
         _h.Updates.Fault = null;
         updates.Act.Execute(null);
-        Assert.Equal("Up to date.", updates.Text);
+        Assert.Equal(new Notice(Severity.Success, "Up to date"), updates.Status);
     }
 
     [Fact]
@@ -111,36 +111,36 @@ public sealed class UpdatesViewModelTests : IDisposable
         _h.Updates.Newest = "0.5.1";
         var updates = Create();
         _h.Updates.Hold = new TaskCompletionSource();
-        Assert.Equal("Version 0.5.1 available. Download now and install on restart.", updates.Notice);
+        Assert.Equal(new Notice(Severity.Info, "Version 0.5.1 available", "Download now and install on restart"), updates.Notice);
 
         updates.Act.Execute(null);
         var raised = new List<string?>();
         updates.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
         _h.Updates.Progress!(42);
-        Assert.Equal("Downloading 0.5.1 (42%).", updates.Text);
-        Assert.Contains(nameof(updates.Text), raised);
+        Assert.Equal(new Notice(Severity.Busy, "Downloading 0.5.1 (42%)") { SpokenTitle = "Downloading version 0.5.1" }, updates.Status);
+        Assert.Contains(nameof(updates.Status), raised);
         Assert.Contains(nameof(updates.Notice), raised);
-        Assert.Equal("Downloading 0.5.1 (42%).", updates.Notice);
-        Assert.Equal("Downloading version 0.5.1.", updates.Spoken);
-        Assert.Equal(updates.Spoken, updates.NoticeSpoken);
+        Assert.Equal(new Notice(Severity.Busy, "Downloading 0.5.1 (42%)") { SpokenTitle = "Downloading version 0.5.1" }, updates.Notice);
+        Assert.Equal("Downloading version 0.5.1", updates.Spoken);
+        Assert.Equal(updates.Spoken, updates.Notice?.SpokenTitle);
         Assert.Null(updates.ActText);
         _h.Workspace.Session = SessionState.Running;
         _h.Updates.Hold.SetResult();
 
         Assert.Equal("Restart and update", updates.ActText);
-        Assert.Equal("Version 0.5.1 installs on restart.\nStop mapping before restarting.", updates.Text);
+        Assert.Equal(new Notice(Severity.Success, "Version 0.5.1 installs on restart", "Stop mapping before restarting"), updates.Status);
         Assert.False(updates.Act.CanExecute(null));
 
         _h.Workspace.ProfileUnsaved = true;
-        Assert.StartsWith("Version 0.5.1 installs on restart.\nStop mapping and save or discard changes before restarting.", updates.Text);
+        Assert.Equal(new Notice(Severity.Success, "Version 0.5.1 installs on restart", "Stop mapping and save or discard changes before restarting"), updates.Status);
         _h.Workspace.Session = SessionState.Idle;
-        Assert.StartsWith("Version 0.5.1 installs on restart.\nSave or discard changes before restarting.", updates.Text);
+        Assert.Equal(new Notice(Severity.Success, "Version 0.5.1 installs on restart", "Save or discard changes before restarting"), updates.Status);
         Assert.False(updates.Act.CanExecute(null));
 
         _h.Workspace.ProfileUnsaved = false;
         updates.Act.Execute(null);
         Assert.Equal((1, 1), (_h.Updates.Installs, _h.Closes));
-        Assert.Equal("Closing to install version 0.5.1.", updates.Text);
+        Assert.Equal(new Notice(Severity.Busy, "Closing to install version 0.5.1"), updates.Status);
         Assert.False(updates.Act.CanExecute(null));
     }
 
@@ -151,29 +151,29 @@ public sealed class UpdatesViewModelTests : IDisposable
         var updates = Create();
         _h.Workspace.Session = SessionState.Running;
 
-        Assert.Equal("Version 0.5.1 available. Stop mapping to update.", updates.Text);
+        Assert.Equal(new Notice(Severity.Info, "Version 0.5.1 available", "Stop mapping to update"), updates.Status);
         Assert.False(updates.Act.CanExecute(null));
 
         var raised = new List<string?>();
         updates.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
         updates.Act.CanExecuteChanged += (_, _) => raised.Add(nameof(updates.Act));
         _h.Workspace.Session = SessionState.Idle;
-        Assert.Contains(nameof(updates.Text), raised);
+        Assert.Contains(nameof(updates.Status), raised);
         Assert.Contains(nameof(updates.Spoken), raised);
         Assert.Contains(nameof(updates.Act), raised);
 
         _h.Updates.Fault = new HttpRequestException("The connection was reset.");
         updates.Act.Execute(null);
-        Assert.Equal("Download failed. Press Update to retry.", updates.Text);
+        Assert.Equal(new Notice(Severity.Error, "Download failed", "Press Update to retry"), updates.Status);
         Assert.Equal("Update", updates.ActText);
         Assert.Equal(0, _h.Updates.Installs);
         _h.Workspace.Session = SessionState.Running;
-        Assert.Equal("Download failed. Stop mapping, then press Update to retry.", updates.Text);
+        Assert.Equal(new Notice(Severity.Error, "Download failed", "Stop mapping, then press Update to retry"), updates.Status);
         _h.Workspace.Session = SessionState.Idle;
 
         _h.Updates.Fault = null;
         updates.Act.Execute(null);
-        Assert.StartsWith("Version 0.5.1 installs on restart.", updates.Text);
+        Assert.Equal(new Notice(Severity.Success, "Version 0.5.1 installs on restart"), updates.Status);
     }
 
     [Fact]
@@ -188,15 +188,15 @@ public sealed class UpdatesViewModelTests : IDisposable
 
         updates.Act.Execute(null);
 
-        Assert.Equal("Update failed. Reopen Apex Analog Mapper to install it. Check the log for details.", updates.Text);
-        Assert.Contains(nameof(updates.Text), raised);
+        Assert.Equal(new Notice(Severity.Error, "Update failed", "Reopen Apex Analog Mapper to install it. Check the log for details."), updates.Status);
+        Assert.Contains(nameof(updates.Status), raised);
         Assert.Contains(nameof(updates.Spoken), raised);
         Assert.Equal("Restart and update", updates.ActText);
         Assert.Equal((0, 0), (_h.Updates.Installs, _h.Closes));
 
         _h.Updates.Fault = null;
         updates.Act.Execute(null);
-        Assert.Equal("Closing to install version 0.5.1.", updates.Text);
+        Assert.Equal(new Notice(Severity.Busy, "Closing to install version 0.5.1"), updates.Status);
         Assert.Equal((1, 1), (_h.Updates.Installs, _h.Closes));
     }
 
@@ -209,13 +209,13 @@ public sealed class UpdatesViewModelTests : IDisposable
 
         updates.Act.Execute(null);
 
-        Assert.Equal("Update withdrawn. You're up to date.", updates.Text);
-        Assert.Equal(updates.Text, updates.Notice);
+        Assert.Equal(new Notice(Severity.Info, "Update withdrawn", "You're up to date"), updates.Status);
+        Assert.Equal(updates.Status, updates.Notice);
         Assert.Equal("Check for updates", updates.ActText);
 
         updates.Act.Execute(null);
-        Assert.Equal("Up to date.", updates.Text);
-        Assert.Equal(updates.Text, updates.Notice);
+        Assert.Equal(new Notice(Severity.Success, "Up to date"), updates.Status);
+        Assert.Equal(updates.Status, updates.Notice);
     }
 
     [Fact]
@@ -234,7 +234,7 @@ public sealed class UpdatesViewModelTests : IDisposable
         var test = Create(alpha);
         Assert.False(test.CanChoosePrereleases);
         test.Act.Execute(null);
-        Assert.StartsWith("Version 0.5.0-alpha.2 installs on restart.", test.Text);
+        Assert.Equal(new Notice(Severity.Success, "Version 0.5.0-alpha.2 installs on restart"), test.Status);
     }
 
     [Fact]
@@ -250,7 +250,7 @@ public sealed class UpdatesViewModelTests : IDisposable
         answer.SetResult();
 
         Assert.Equal([true, false], _h.Updates.Asked);
-        Assert.Equal("Up to date.", updates.Text);
+        Assert.Equal(new Notice(Severity.Success, "Up to date"), updates.Status);
         Assert.Null(_h.SavedSettings.UpdateFound);
     }
 
@@ -265,10 +265,10 @@ public sealed class UpdatesViewModelTests : IDisposable
 
         updates = Create();
         Assert.Single(_h.Updates.Asked);
-        Assert.Null(updates.Text);
+        Assert.Null(updates.Status);
 
         updates.Act.Execute(null);
-        Assert.Equal("Version 0.5.1 available. Download now and install on restart.", updates.Text);
+        Assert.Equal(new Notice(Severity.Info, "Version 0.5.1 available", "Download now and install on restart"), updates.Status);
     }
 
     [Fact]
@@ -292,7 +292,7 @@ public sealed class UpdatesViewModelTests : IDisposable
         Assert.Empty(_h.Updates.Asked);
         Assert.Null(updates.ActText);
         Assert.False(updates.CanChoosePrereleases);
-        Assert.Equal("To get updates, install ApexAnalogMapper-win-Setup.exe from GitHub releases.", updates.Text);
+        Assert.Equal(new Notice(Severity.Info, "Install Apex Analog Mapper to get updates", "Download ApexAnalogMapper-win-Setup.exe from GitHub releases"), updates.Status);
         Assert.True(updates.ShowsReleases);
     }
 
@@ -311,6 +311,6 @@ public sealed class UpdatesViewModelTests : IDisposable
         Assert.Null(updates.ActText);
         Assert.False(updates.CanUpdate);
         Assert.Null(updates.Notice);
-        Assert.Equal("CI builds skip updates.", updates.Text);
+        Assert.Equal(new Notice(Severity.Info, "CI builds skip updates"), updates.Status);
     }
 }

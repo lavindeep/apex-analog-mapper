@@ -23,12 +23,6 @@
       <Setter Property="Margin" Value="{StaticResource AboveCaption}" />
       <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
     </Style>
-    <Style x:Key="Notice" TargetType="Border">
-      <Setter Property="Margin" Value="0,8,0,0" />
-      <Setter Property="Padding" Value="0,8,0,0" />
-      <Setter Property="BorderThickness" Value="0,1,0,0" />
-      <Setter Property="BorderBrush" Value="{DynamicResource DividerStrokeColorDefaultBrush}" />
-    </Style>
   </UserControl.Resources>
 
   <Border Style="{StaticResource Panel}">
@@ -39,7 +33,8 @@
           <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
         <StackPanel VerticalAlignment="Center">
-          <DockPanel VerticalAlignment="Center">
+          <ContentControl Style="{StaticResource MessageRow}" Content="{Binding BlockerMessage}" />
+          <DockPanel VerticalAlignment="Center" Visibility="{Binding BlockerMessage, Converter={StaticResource ShowWhenAbsent}}">
             <Ellipse Width="8" Height="8" Margin="0,0,8,0" VerticalAlignment="Center">
               <Ellipse.Style>
                 <Style TargetType="Ellipse">
@@ -65,8 +60,6 @@
           </DockPanel>
           <ui:TextBlock Style="{StaticResource Explanation}" Text="{Binding Reason}" views:Live.Text="{Binding Reason}"
                         Visibility="{Binding Reason, Converter={StaticResource ShowWhenPresent}}" />
-          <ui:TextBlock Style="{StaticResource Explanation}" Text="{Binding Blocker}" views:Live.Text="{Binding Blocker}"
-                        Visibility="{Binding Blocker, Converter={StaticResource ShowWhenPresent}}" />
         </StackPanel>
         <!-- The same focus target starts and stops a session. Only the available action gets the accent. -->
         <ui:Button Grid.Column="1" Margin="16,0,0,0" AutomationProperties.HelpText="{Binding Blocker, TargetNullValue=''}"
@@ -134,32 +127,20 @@
         </DockPanel>
       </StackPanel>
 
+      <ContentControl Style="{StaticResource DividedMessage}" Content="{Binding PreviousFailure}" />
+      <ContentControl Style="{StaticResource DividedMessage}" Content="{Binding UnsavedWarning}" />
       <ItemsControl ItemsSource="{Binding Warnings}" AutomationProperties.Name="Warnings">
         <ItemsControl.ItemTemplate>
           <DataTemplate>
-            <Border Style="{StaticResource Notice}" ToolTip="{Binding Hint}" AutomationProperties.HelpText="{Binding Hint, TargetNullValue=''}">
-              <DockPanel>
-                <ui:SymbolIcon Margin="0,0,8,0" VerticalAlignment="Top" Symbol="Warning24" Filled="False"
-                               Foreground="{DynamicResource SystemFillColorCautionBrush}" FontSize="16" />
-                <StackPanel>
-                  <ui:TextBlock Style="{StaticResource RowTitle}" Text="{Binding Title}" views:Live.Text="{Binding Title}" />
-                  <ui:TextBlock Style="{StaticResource Caption}" Margin="{StaticResource AboveCaption}" Text="{Binding Detail}" views:Live.Text="{Binding Detail}" />
-                </StackPanel>
-              </DockPanel>
-            </Border>
+            <ContentControl Style="{StaticResource DividedMessage}" Content="{Binding Message}" ToolTip="{Binding Hint}"
+                            AutomationProperties.HelpText="{Binding Hint, TargetNullValue=''}" />
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
       <ItemsControl ItemsSource="{Binding Notes}" AutomationProperties.Name="Notes">
         <ItemsControl.ItemTemplate>
           <DataTemplate>
-            <Border Style="{StaticResource Notice}">
-              <DockPanel>
-                <ui:SymbolIcon Margin="0,0,8,0" VerticalAlignment="Top" Symbol="Info24"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="16" />
-                <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding}" views:Live.Text="{Binding}" />
-              </DockPanel>
-            </Border>
+            <ContentControl Style="{StaticResource DividedMessage}" Content="{Binding}" />
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>

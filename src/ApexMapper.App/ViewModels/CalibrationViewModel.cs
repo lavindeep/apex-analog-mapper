@@ -15,7 +15,7 @@ public sealed class CalibrationRowViewModel : ObservableObject
     private readonly CalibrationViewModel _owner;
     private (int Reading, int Band, int Index)? _pendingRest;
     private int? _raw;
-    private string? _message;
+    private Notice? _message;
     private string _status = "";
     private string _stateText = "";
     private bool _busy;
@@ -160,7 +160,8 @@ public sealed class CalibrationRowViewModel : ObservableObject
     public string? FullMarkText => Stored is { } s && s.SensorIndex == SensorIndex ? $"Saved full press {s.FullPress}." : null;
 
     /// <summary>The bar's tooltip: the reading now and what each mark is, since the 2 px marks are too thin to hover.</summary>
-    public string BarText => $"Current reading {ReadingText}." + (RestMarkText is { } rest ? " " + rest : "") + (FullMarkText is { } full ? " " + full : "");
+    public string BarText => RestMarkText is null && FullMarkText is null ? $"Current reading {ReadingText}"
+        : $"Current reading {ReadingText}." + (RestMarkText is { } rest ? " " + rest : "") + (FullMarkText is { } full ? " " + full : "");
 
     public string Status
     {
@@ -179,13 +180,18 @@ public sealed class CalibrationRowViewModel : ObservableObject
     public bool ShowsStatus => _status.Length > 0 || _owner.SensorProblem is not null;
 
     /// <summary>The saved readings, or while the readings stopped, that there are none yet, so the open key is not empty.</summary>
-    public string StatusText => _status.Length > 0 ? _status : "No saved readings.";
+    public string StatusText => _status.Length > 0 ? _status : "No saved readings";
+
+    public Notice? ReadingNotice => Stored is null ? null
+        : Learned is not null ? new(Severity.Warning, "Sensor changed", $"Repeat both steps for {Name}")
+        : IsCalibrated && Stored.IsClipping ? new(Severity.Info, $"{Name} reaches full output early", "This is normal for this sensor")
+        : null;
 
     /// <summary>The reading now, which is also what to watch while a step runs.</summary>
     public bool ShowsReading => _raw is not null;
 
     /// <summary>The current step's prompt, or how the last one ended.</summary>
-    public string? Message
+    public Notice? Message
     {
         get => _message;
         internal set => Set(ref _message, value);
@@ -236,7 +242,7 @@ public sealed class CalibrationRowViewModel : ObservableObject
     public bool ShowsWaiting => ShowsSteps && _raw is null;
 
     /// <summary>What to wait for, except when the readings stopped with a reason, when the page's error says what to do instead.</summary>
-    public string? WaitingText => ShowsWaiting && _owner.SensorProblem is null ? "Waiting for sensor readings." : null;
+    public string? WaitingText => ShowsWaiting && _owner.SensorProblem is null ? "Waiting for sensor readings" : null;
 
     /// <summary>A key with no known sensor shows only Find sensor, except while it runs.</summary>
     public bool ShowsSensorStep => NeedsSensor && _owner.SensorProblem is null;
@@ -250,6 +256,7 @@ public sealed class CalibrationRowViewModel : ObservableObject
     internal void RefreshAll()
     {
         Raise(nameof(NextKey));
+        Raise(nameof(ReadingNotice));
         Raise(nameof(SensorIndex));
         Raise(nameof(NeedsSensor));
         Raise(nameof(IsCalibrated));
@@ -308,7 +315,7 @@ public sealed class CalibrationViewModel : ObservableObject
     private readonly ushort[] _raw = new ushort[SensorProtocol.SensorCount];
     private IReadOnlyList<CalibrationRowViewModel> _rows = [];
     private bool _isOpen;
-    private string? _sensorProblem;
+    private Notice? _sensorProblem;
     private string? _loggedProblem;
     private Run? _run;
     private readonly HashSet<ScanCode> _held = [];
@@ -342,6 +349,7 @@ public sealed class CalibrationViewModel : ObservableObject
         {
             Raise(nameof(Summary));
             Raise(nameof(Blocker));
+            Raise(nameof(BlockerMessage));
         });
         LoadCalibration();
         SyncRows();
@@ -387,16 +395,18 @@ public sealed class CalibrationViewModel : ObservableObject
     }
 
     /// <summary>Why calibration cannot run now, or null.</summary>
-    public string? Blocker => _workspace.SessionActive ? "Stop mapping to calibrate."
-        : _workspace.Board is not { } board ? (_workspace.ReadingFirmware ? "Reading the keyboard's firmware."
-            : !_services.Keyboards.Current.Any(k => k.Known) ? "Plug in your Apex Pro and select it under Keyboard." : "Select your Apex Pro under Keyboard.")
-        : board.Firmware.Version is null ? "Reconnect the keyboard to retry the firmware check."
-        : board.Unsupported ? "Choose a keyboard with readable sensors."
-        : !board.CanReadSensors ? "Run the sensor check under Keyboard."
+    public string? Blocker => _workspace.SessionActive ? "Stop mapping to calibrate"
+        : _workspace.Board is not { } board ? (_workspace.ReadingFirmware ? "Reading the keyboard's firmware"
+            : !_services.Keyboards.Current.Any(k => k.Known) ? "Plug in your Apex Pro and select it under Keyboard" : "Select your Apex Pro under Keyboard")
+        : board.Firmware.Version is null ? "Reconnect the keyboard to retry the firmware check"
+        : board.Unsupported ? "Choose a keyboard with readable sensors"
+        : !board.CanReadSensors ? "Run the sensor check under Keyboard"
         : _rows.Count == 0 ? NoAnalogKeys
         : null;
 
-    public const string NoAnalogKeys = "Add an analog binding under Profile.";
+    public Notice? BlockerMessage => Blocker is { } blocker ? new(Severity.Info, blocker) : null;
+
+    public const string NoAnalogKeys = "Add an analog binding under Profile";
 
     /// <summary>The blocker sends the user to the Profile page, so the page offers a button to it.</summary>
     public bool BlockerOpensProfile => Blocker == NoAnalogKeys;
@@ -413,21 +423,25 @@ public sealed class CalibrationViewModel : ObservableObject
 
     /// <summary>How to use the list, or null while calibration can't run.</summary>
     public string? KeysNote => !CanCalibrate || _sensorProblem is not null ? null
-        : _rows.All(r => r.IsCalibrated) ? "Select a key to review or redo its calibration."
+        : _rows.All(r => r.IsCalibrated) ? "Select a key to review or redo its calibration"
         : _rows.Any(r => r.NeedsSensor) ? "Find each sensor first. Keep the other keys released."
-        : "Keep the other keys released.";
+        : "Keep the other keys released";
 
     /// <summary>The calibration file's problem, and keys to redo after a firmware change (A15).</summary>
-    public string? Problem
+    public Notice? Problem
     {
         get
         {
             var calibration = _workspace.Calibration;
             var redo = _rows.Where(r => calibration?.FromOtherFirmware.Contains(r.Key) == true).Select(r => r.Name).ToList();
             var firmware = redo.Count == 0 ? null
-                : $"Mapping still uses readings from other firmware for {Wording.List(redo)}.\n" +
-                  (_rows.Any(r => r.Stored is null) ? "Finish uncalibrated keys first. " : "") + "Use Set released to check the saved readings.";
-            return string.Join("\n", new[] { calibration?.Problem, firmware }.Where(t => t is not null)) is { Length: > 0 } text ? text : null;
+                : (_rows.Any(r => r.Stored is null) ? "Finish uncalibrated keys first. " : "") + "Use Set released to check the saved readings.";
+            if (firmware is not null)
+            {
+                var detail = calibration?.Problem is { } problem ? $"{problem}\n{firmware}" : Wording.Hint(firmware);
+                return new(Severity.Warning, $"Mapping uses readings from other firmware for {Wording.List(redo)}", detail);
+            }
+            return calibration?.Problem is { } error ? new(Severity.Warning, "Calibration file problem", Wording.Hint(error)) : null;
         }
     }
 
@@ -448,13 +462,13 @@ public sealed class CalibrationViewModel : ObservableObject
     }
 
     /// <summary>What the user sees when a step's result can't be written. The exception goes to the log.</summary>
-    public const string SaveFailed = "Couldn't save calibration. Retry this step. If it fails again, check the log.";
+    public static readonly Notice SaveFailed = new(Severity.Error, "Couldn't save calibration", "Retry this step. If it fails again, check the log.");
 
     /// <summary>What the user sees when the readings stop with a reason. The reason itself goes to the log.</summary>
-    public const string SensorTrouble = "Lost sensor readings. Unplug the keyboard and plug it back in.";
+    public static readonly Notice SensorTrouble = new(Severity.Error, "Lost sensor readings", "Unplug the keyboard and plug it back in");
 
     /// <summary>That the live readings stopped with a reason, in plain words, or null.</summary>
-    public string? SensorProblem
+    public Notice? SensorProblem
     {
         get => _sensorProblem;
         private set
@@ -496,7 +510,7 @@ public sealed class CalibrationViewModel : ObservableObject
             }
             if (_run is { } stalled && nowMs - stalled.LastReading > NoReadingMs)
             {
-                Finish(stalled, "No readings. Retry when the bar moves.");
+                Finish(stalled, new(Severity.Warning, "No readings", "Retry when the bar moves"));
             }
             return;
         }
@@ -576,12 +590,12 @@ public sealed class CalibrationViewModel : ObservableObject
         }
         _run = new Run(row, step, _services.NowMs(), _services.Timestamp());
         row.IsBusy = true;
-        row.Message = step switch
+        row.Message = new(Severity.Busy, step switch
         {
-            CalibrationStep.Learn => "Keep your hands off the keyboard.",
-            CalibrationStep.Released => $"Keep {row.Name} and nearby keys released.",
-            _ => $"Hold {row.Name} fully down until this message changes.",
-        };
+            CalibrationStep.Learn => "Keep your hands off the keyboard",
+            CalibrationStep.Released => $"Keep {row.Name} and nearby keys released",
+            _ => $"Hold {row.Name} fully down until this message changes",
+        });
         RefreshSteps();
     }
 
@@ -597,7 +611,7 @@ public sealed class CalibrationViewModel : ObservableObject
                 }
                 run.Learn = new LearnStep(_raw);
                 run.Started = nowMs;
-                row.Message = $"Hold {row.Name} fully down until this message changes.";
+                row.Message = new(Severity.Busy, $"Hold {row.Name} fully down until this message changes");
                 break;
             case CalibrationStep.Learn:
                 run.Learn.Observe(_raw);
@@ -641,22 +655,22 @@ public sealed class CalibrationViewModel : ObservableObject
         var row = run.Row;
         if (result.Outcome == LearnOutcome.NothingMoved)
         {
-            Finish(run, $"Nothing moved. Retry Find sensor and hold {row.Name} fully down when prompted.", CalibrationStep.Learn);
+            Finish(run, new(Severity.Warning, "Nothing moved", $"Retry Find sensor and hold {row.Name} fully down when prompted"), CalibrationStep.Learn);
             return;
         }
         if (result.Outcome == LearnOutcome.Ambiguous)
         {
-            Finish(run, $"Multiple sensors moved. Retry Find sensor with only {row.Name}.", CalibrationStep.Learn);
+            Finish(run, new(Severity.Warning, "Multiple sensors moved", $"Retry Find sensor with only {row.Name}"), CalibrationStep.Learn);
             return;
         }
         if (_rows.FirstOrDefault(r => r != row && r.SensorIndex == result.SensorIndex) is { } other)
         {
-            Finish(run, $"That sensor belongs to {other.Name}. Retry Find sensor with only {row.Name}.", CalibrationStep.Learn);
+            Finish(run, new(Severity.Warning, $"That sensor belongs to {other.Name}", $"Retry Find sensor with only {row.Name}"), CalibrationStep.Learn);
             return;
         }
         if (row.SensorIndex == result.SensorIndex)
         {
-            Finish(run, $"{row.Name} already reads the right sensor.");
+            Finish(run, new(Severity.Success, $"{row.Name} already reads the right sensor"));
             return;
         }
         row.Learned = result.SensorIndex;
@@ -665,7 +679,7 @@ public sealed class CalibrationViewModel : ObservableObject
         // The tick read the row before it had a sensor, so give it this tick's reading and the steps turn on at once.
         row.Raw = _raw[result.SensorIndex];
         _services.Log($"Learn step: {row.Name} reads sensor {result.SensorIndex}.");
-        Finish(run, $"Found {row.Name}'s sensor. Complete both steps.");
+        Finish(run, new(Severity.Success, $"Found {row.Name}'s sensor", "Complete both steps"));
     }
 
     private void FinishReleased(Run run)
@@ -673,7 +687,7 @@ public sealed class CalibrationViewModel : ObservableObject
         var row = run.Row;
         if (run.KeyPressed)
         {
-            Finish(run, $"{row.Name} was pressed. Nothing saved.\nLet go and retry Set released.");
+            Finish(run, new(Severity.Warning, $"{row.Name} was pressed", "Nothing saved. Let go and retry Set released."));
             return;
         }
         var index = row.SensorIndex!.Value;
@@ -701,13 +715,14 @@ public sealed class CalibrationViewModel : ObservableObject
         var full = row.Stored is { } stored && stored.SensorIndex == index && Math.Abs(rest - stored.Rest) <= band ? stored.FullPress : (int?)null;
         if (full is { } known && KeyCalibration.Validate(rest, known, band, index) is null)
         {
-            Save(run, new KeyCalibration(rest, known, band, index), $"Saved {rest} released. Kept {known} fully pressed.\nIf {row.Name} stops short of the right mark at full depth, repeat step 2.");
+            Save(run, new KeyCalibration(rest, known, band, index), $"Saved {rest} released, kept {known} fully pressed",
+                $"If {row.Name} stops short of the right mark at full depth, repeat step 2");
             return;
         }
         row.PendingRest = (rest, band, index);
         Finish(run, row.Stored is { } saved && saved.SensorIndex == index && full is null
-            ? $"Released {rest}, previously {saved.Rest}.\nIf {row.Name} was up, continue to step 2. Otherwise release it and repeat step 1."
-            : $"Released {rest}. Continue to step 2.",
+            ? new(Severity.Warning, $"Released {rest}, previously {saved.Rest}", $"If {row.Name} was up, continue to step 2. Otherwise release it and repeat step 1.")
+            : new(Severity.Success, $"Released {rest}", "Continue to step 2"),
             CalibrationStep.Pressed);
     }
 
@@ -721,18 +736,18 @@ public sealed class CalibrationViewModel : ObservableObject
         if (_workspace.Board is { Verified: true } && full < rest - band)
         {
             row.PendingRest = null;
-            Finish(run, $"{row.Name} read lower pressed than released.\nRelease it and repeat both steps.");
+            Finish(run, new(Severity.Warning, $"{row.Name} read lower pressed than released", "Release it and repeat both steps"));
             return;
         }
         if (Math.Abs(full - rest) < band + KeyCalibration.MinimumSpanAboveBand)
         {
-            Finish(run, $"{row.Name} barely moved. Hold it fully down and retry step 2.", CalibrationStep.Pressed);
+            Finish(run, new(Severity.Warning, $"{row.Name} barely moved", "Hold it fully down and retry step 2"), CalibrationStep.Pressed);
             return;
         }
-        Save(run, new KeyCalibration(rest, full, band, index), $"Fully pressed {full}. Saved.");
+        Save(run, new KeyCalibration(rest, full, band, index), $"Saved full press at {full}");
     }
 
-    private void Save(Run run, KeyCalibration calibration, string done)
+    private void Save(Run run, KeyCalibration calibration, string done, string? detail = null)
     {
         var board = _workspace.Board!;
         try
@@ -750,11 +765,15 @@ public sealed class CalibrationViewModel : ObservableObject
         _services.Log($"Calibrated {run.Row.Name}: rest {calibration.Rest}, full {calibration.FullPress}, band {calibration.NoiseBand}, sensor {calibration.SensorIndex}.");
         var next = FirstToCalibrate(_rows.Where(r => r != run.Row));
         run.Row.IsSaved = run.Step == CalibrationStep.Pressed;
-        Finish(run, next is null ? done : $"{done} Next key is {next.Name}.", nextKey: next);
+        if (next is not null)
+        {
+            detail = detail is null ? $"Next key is {next.Name}" : $"{detail}. Next key is {next.Name}.";
+        }
+        Finish(run, new(Severity.Success, done, detail), nextKey: next);
         LoadCalibration();
     }
 
-    private void Finish(Run run, string message, CalibrationStep? next = null, CalibrationRowViewModel? nextKey = null)
+    private void Finish(Run run, Notice message, CalibrationStep? next = null, CalibrationRowViewModel? nextKey = null)
     {
         run.Row.NextKey = nextKey;
         _run = null;
@@ -822,6 +841,7 @@ public sealed class CalibrationViewModel : ObservableObject
         Raise(nameof(Summary));
         Raise(nameof(Problem));
         Raise(nameof(Blocker));
+        Raise(nameof(BlockerMessage));
         Raise(nameof(BlockerOpensKeyboard));
         Raise(nameof(BlockerOpensProfile));
         Raise(nameof(CanCalibrate));
@@ -844,11 +864,9 @@ public sealed class CalibrationViewModel : ObservableObject
             : row.Learned is not null ? "Sensor changed"
             : again ? "Other firmware"
             : row.Stored.IsClipping ? "Full output early" : "Calibrated";
-        row.Status = row.Stored is not { } stored ? ""
-            : row.Learned is not null ? $"Sensor changed. Repeat both steps for {row.Name}."
+        row.Status = row.Stored is not { } stored || row.Learned is not null ? ""
             : calibration!.FromOtherFirmware.Contains(row.Key) ? $"Other firmware · Released {stored.Rest} · Fully pressed {stored.FullPress}"
-            : $"Saved · Released {stored.Rest} · Fully pressed {stored.FullPress}" +
-              (stored.IsClipping ? $"\n{row.Name} reaches full output early. This is normal for this sensor." : "");
+            : $"Saved · Released {stored.Rest} · Fully pressed {stored.FullPress}";
         row.RefreshAll();
         Raise(nameof(Summary));
         Raise(nameof(Problem));
@@ -880,6 +898,7 @@ public sealed class CalibrationViewModel : ObservableObject
                 break;
             case nameof(Workspace.ReadingFirmware):
                 Raise(nameof(Blocker));
+                Raise(nameof(BlockerMessage));
                 Raise(nameof(BlockerOpensKeyboard));
                 Raise(nameof(BlockerOpensProfile));
                 Raise(nameof(KeysNote));
@@ -897,7 +916,7 @@ public sealed class CalibrationViewModel : ObservableObject
     {
         if (_run is { } run)
         {
-            Finish(run, "Stopped.");
+            Finish(run, new(Severity.Info, "Stopped"));
         }
     }
 

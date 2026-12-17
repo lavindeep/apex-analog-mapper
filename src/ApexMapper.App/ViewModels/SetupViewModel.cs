@@ -30,12 +30,12 @@ public sealed class SetupViewModel : ObservableObject
         Recheck();
     }
 
-    public string DriverText => _driver switch
+    public Notice DriverStatus => _driver switch
     {
-        DriverState.Running => "ViGEmBus is running.",
-        DriverState.NotStarted => "ViGEmBus is installed. Restart your PC to start it.",
-        DriverState.Missing => $"ViGEmBus is missing. Install version {DriverVersion}.",
-        _ => "ViGEmBus status unknown. Press Start to check.",
+        DriverState.Running => new(Severity.Success, "ViGEmBus is running"),
+        DriverState.NotStarted => new(Severity.Warning, "ViGEmBus is installed but stopped", "Restart your PC to start it"),
+        DriverState.Missing => new(Severity.Error, "ViGEmBus is missing", $"Install version {DriverVersion}"),
+        _ => new(Severity.Warning, "ViGEmBus status unknown", "Press Start to check"),
     };
 
     public bool DriverMissing => _driver == DriverState.Missing;
@@ -68,7 +68,7 @@ public sealed class SetupViewModel : ObservableObject
             _services.Log("Driver check failed: " + e.Message);
             state = DriverState.Unknown;
         }
-        if (Set(ref _driver, state, nameof(DriverText)))
+        if (Set(ref _driver, state, nameof(DriverStatus)))
         {
             Raise(nameof(DriverMissing));
             Raise(nameof(DriverReady));

@@ -17,7 +17,7 @@
         <ui:Button DockPanel.Dock="Right" Style="{StaticResource UpdateAction}" Margin="16,0,0,0"
                    Content="{Binding ActText}" Command="{Binding Act}"
                    Visibility="{Binding ActText, Converter={StaticResource ShowWhenPresent}}" />
-        <ui:TextBlock Style="{StaticResource Body}" VerticalAlignment="Center" Text="{Binding Notice}" views:Live.Text="{Binding NoticeSpoken}" />
+        <ContentControl Style="{StaticResource MessageRow}" Content="{Binding Notice}" />
       </DockPanel>
     </Border>
 
@@ -71,7 +71,7 @@
                 </Style>
               </ComboBox.ItemContainerStyle>
             </ComboBox>
-            <ui:TextBlock Margin="12,0,32,0" VerticalAlignment="Center" IsHitTestVisible="False" Text="Choose a game"
+            <ui:TextBlock Style="{StaticResource Body}" Margin="12,0,32,0" VerticalAlignment="Center" IsHitTestVisible="False" Text="Choose a game"
                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                           Visibility="{Binding Selected, Converter={StaticResource ShowWhenAbsent}}" />
             <ui:Button Grid.Column="1" Style="{StaticResource SecondaryButton}" MinWidth="80" Margin="{StaticResource BesideField}" Content="Refresh"

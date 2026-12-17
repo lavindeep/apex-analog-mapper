@@ -36,7 +36,7 @@ public sealed class UpdatesViewModel : ObservableObject
     private bool _offered;
     private string? _found;
     private int _percent;
-    private string? _problem;
+    private Notice? _problem;
     private bool _downloadFailed;
 
     private enum Step
@@ -67,10 +67,9 @@ public sealed class UpdatesViewModel : ObservableObject
         workspace.PropertyChanged += OnWorkspaceChanged;
         PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(Text))
+            if (e.PropertyName == nameof(Status))
             {
                 Raise(nameof(Notice));
-                Raise(nameof(NoticeSpoken));
             }
         };
         if (!CanUpdate || !_checkOnLaunch || workspace.SettingsUnread)
@@ -95,36 +94,34 @@ public sealed class UpdatesViewModel : ObservableObject
     /// <summary>A newer version the user can download, or null.</summary>
     public string? Available => _step is Step.Idle ? _found : null;
 
-    public string? Text => _problem ?? _step switch
+    public Notice? Status => _problem ?? _step switch
     {
-        Step.Checking => "Checking for updates.",
-        Step.Downloading => $"Downloading {_found} ({_percent}%).",
-        Step.Ready => $"Version {_found} installs on restart." + (_workspace.SessionActive, _workspace.ProfileUnsaved) switch
+        Step.Checking => new(Severity.Busy, "Checking for updates"),
+        Step.Downloading => new(Severity.Busy, $"Downloading {_found} ({_percent}%)") { SpokenTitle = $"Downloading version {_found}" },
+        Step.Ready => new(Severity.Success, $"Version {_found} installs on restart", (_workspace.SessionActive, _workspace.ProfileUnsaved) switch
         {
-            (true, true) => "\nStop mapping and save or discard changes before restarting.",
-            (true, false) => "\nStop mapping before restarting.",
-            (false, true) => "\nSave or discard changes before restarting.",
-            _ => "",
-        },
-        Step.Installing => $"Closing to install version {_found}.",
-        _ when _ciBuild => "CI builds skip updates.",
-        _ when !_services.Updates.Installed => "To get updates, install ApexAnalogMapper-win-Setup.exe from GitHub releases.",
-        _ when _found is not null && _downloadFailed => _workspace.SessionActive
-            ? "Download failed. Stop mapping, then press Update to retry."
-            : "Download failed. Press Update to retry.",
-        _ when _found is not null => $"Version {_found} available." + (_workspace.SessionActive ? " Stop mapping to update."
-            : " Download now and install on restart."),
-        _ when _checked => "Up to date.",
+            (true, true) => "Stop mapping and save or discard changes before restarting",
+            (true, false) => "Stop mapping before restarting",
+            (false, true) => "Save or discard changes before restarting",
+            _ => null,
+        }),
+        Step.Installing => new(Severity.Busy, $"Closing to install version {_found}"),
+        _ when _ciBuild => new(Severity.Info, "CI builds skip updates"),
+        _ when !_services.Updates.Installed => new(Severity.Info, "Install Apex Analog Mapper to get updates", "Download ApexAnalogMapper-win-Setup.exe from GitHub releases"),
+        _ when _found is not null && _downloadFailed => new(Severity.Error, "Download failed",
+            _workspace.SessionActive ? "Stop mapping, then press Update to retry" : "Press Update to retry"),
+        _ when _found is not null => new(Severity.Info, $"Version {_found} available",
+            _workspace.SessionActive ? "Stop mapping to update" : "Download now and install on restart"),
+        _ when _checked => new(Severity.Success, "Up to date"),
         _ => null,
     };
 
-    /// <summary>What a screen reader announces: the text without the percent, which changes all through a download.</summary>
-    public string? Spoken => _step is Step.Downloading ? $"Downloading version {_found}." : Text;
+    public string? Spoken => Status is { } status
+        ? status.Detail is null ? status.SpokenTitle : $"{status.SpokenTitle}. {status.Detail}"
+        : null;
 
-    /// <summary>Home's line from the first time a newer version is offered, so what happens to it later shows there too; else null.</summary>
-    public string? Notice => CanUpdate && _offered ? Text : null;
-
-    public string? NoticeSpoken => Notice is null ? null : Spoken;
+    /// <summary>Home follows the update once a newer version has been offered.</summary>
+    public Notice? Notice => CanUpdate && _offered ? Status : null;
 
     /// <summary>The button's label, or null when it is hidden.</summary>
     public string? ActText => _step switch
@@ -136,9 +133,6 @@ public sealed class UpdatesViewModel : ObservableObject
 
     /// <summary>Checks, downloads, or restarts to install, depending on how far the update got.</summary>
     public Command Act { get; }
-
-    /// <summary>A check, download or install is running, so the row shows a spinner where its button was.</summary>
-    public bool IsBusy => _step is Step.Checking or Step.Downloading or Step.Installing;
 
     public const string Releases = Update.VelopackUpdates.Repository + "/releases";
 
@@ -227,7 +221,7 @@ public sealed class UpdatesViewModel : ObservableObject
             _services.Log("Update check failed: " + e.Message);
             if (byUser)
             {
-                _problem = "Can't reach GitHub. Check your connection and try again.";
+                _problem = new(Severity.Error, "Can't reach GitHub", "Check your connection and try again");
             }
         }
         Move(Step.Idle);
@@ -244,7 +238,7 @@ public sealed class UpdatesViewModel : ObservableObject
             _found = Newer(await _services.Updates.DownloadAsync(OfferPrereleases, OnProgress));
             if (_found is null)
             {
-                _problem = "Update withdrawn. You're up to date.";
+                _problem = new(Severity.Info, "Update withdrawn", "You're up to date");
             }
             Move(_found is null ? Step.Idle : Step.Ready);
         }
@@ -261,7 +255,7 @@ public sealed class UpdatesViewModel : ObservableObject
         if (_step is Step.Downloading)
         {
             _percent = percent;
-            Raise(nameof(Text));
+            Raise(nameof(Status));
         }
     });
 
@@ -278,8 +272,8 @@ public sealed class UpdatesViewModel : ObservableObject
         catch (Exception e)
         {
             _services.Log("Starting the updater failed: " + e);
-            _problem = "Update failed. Reopen Apex Analog Mapper to install it. Check the log for details.";
-            Raise(nameof(Text));
+            _problem = new(Severity.Error, "Update failed", "Reopen Apex Analog Mapper to install it. Check the log for details.");
+            Raise(nameof(Status));
             Raise(nameof(Spoken));
             return;
         }
@@ -298,10 +292,9 @@ public sealed class UpdatesViewModel : ObservableObject
     {
         _step = step;
         _offered |= _found is not null;
-        Raise(nameof(Text));
+        Raise(nameof(Status));
         Raise(nameof(Spoken));
         Raise(nameof(ActText));
-        Raise(nameof(IsBusy));
         Raise(nameof(Available));
         Act.Refresh();
     }
@@ -310,7 +303,7 @@ public sealed class UpdatesViewModel : ObservableObject
     {
         if (e.PropertyName is nameof(Workspace.SessionActive) or nameof(Workspace.ProfileUnsaved))
         {
-            Raise(nameof(Text));
+            Raise(nameof(Status));
             Raise(nameof(Spoken));
             Act.Refresh();
         }

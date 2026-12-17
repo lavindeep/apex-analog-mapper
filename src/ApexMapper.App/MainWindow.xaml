@@ -124,10 +124,9 @@
           </Grid>
           <ui:TextBlock Margin="{StaticResource AboveCaption}" Style="{StaticResource Caption}" Text="{Binding ToolbarHint}" views:Live.Text="{Binding ToolbarHint}"
                         Visibility="{Binding ToolbarHint, Converter={StaticResource ShowWhenPresent}}" />
-          <ui:InfoBar Style="{StaticResource Warning}" Message="{Binding Problem}" views:Live.Text="{Binding Problem}"
-                      Visibility="{Binding Problem, Converter={StaticResource ShowWhenPresent}}" />
-          <ui:InfoBar Style="{StaticResource Warning}" Severity="Error" Message="{Binding Message}" views:Live.Text="{Binding Message}"
-                      Visibility="{Binding Message, Converter={StaticResource ShowWhenPresent}}" />
+          <ContentControl Style="{StaticResource DividedMessage}" Content="{Binding SaveWarning}" />
+          <ContentControl Style="{StaticResource DividedMessage}" Content="{Binding Problem}" />
+          <ContentControl Style="{StaticResource DividedMessage}" Content="{Binding Message}" />
         </StackPanel>
       </Border>
     </Grid>

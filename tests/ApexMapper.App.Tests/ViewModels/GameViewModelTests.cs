@@ -42,7 +42,7 @@ public sealed class GameViewModelTests : IDisposable
         _h.Windows = [new GameWindow("Forza Horizon 6", Steam, Elevation.Visible)];
 
         Assert.Null(Create(AppHarness.Game).Hint);
-        Assert.Equal("Turn off Steam Input for this game. Steam may hide or remap the controller.", Create(Steam).Hint);
+        Assert.Equal(new Notice(Severity.Info, "Turn off Steam Input for this game", "Steam may hide or remap the controller"), Create(Steam).Hint);
     }
 
     [Fact]
@@ -53,7 +53,7 @@ public sealed class GameViewModelTests : IDisposable
 
         _h.Workspace.Session = SessionState.Running;
         Assert.False(game.CanChoose);
-        Assert.Equal("Stop mapping to change games.", game.RowText);
+        Assert.Equal("Stop mapping to change games", game.RowText);
         Assert.False(game.Refresh.CanExecute(null));
     }
 

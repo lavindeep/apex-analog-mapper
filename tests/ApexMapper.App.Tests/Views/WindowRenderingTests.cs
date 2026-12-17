@@ -96,6 +96,18 @@ public sealed class WindowRenderingTests
             main.Tick();
             return Task.CompletedTask;
         }),
+        new("calibration-early-output", h =>
+        {
+            h.CalibrateForza();
+            h.Services.Calibrations.Put(AppHarness.Tkl, AppHarness.Firmware, DefaultProfiles.Key.W, KeyCalibration.Create(850, 4095, 40, 16));
+        }, (main, h) =>
+        {
+            main.Page = Page.Calibration;
+            main.Calibration.Rows.First(r => r.Key == DefaultProfiles.Key.W).IsExpanded = true;
+            h.Sensor.Reading = FakeSensor.AtRest();
+            main.Tick();
+            return Task.CompletedTask;
+        }),
         new("calibration-open", Ready, (main, h) =>
         {
             main.Page = Page.Calibration;
@@ -349,6 +361,11 @@ public sealed class WindowRenderingTests
         new("driver-missing", h => h.DriverCheck = () => DriverState.Missing),
         new("driver-not-started", h => h.DriverCheck = () => DriverState.NotStarted),
         new("driver-missing-narrow", h => h.DriverCheck = () => DriverState.Missing, Narrow: true),
+        new("mapping-stopped", h =>
+        {
+            Ready(h);
+            h.Session.LastEnd = SessionEnd.For(EndReason.SleepOrWake);
+        }),
         new("restart-required", h =>
         {
             h.CalibrateForza();
@@ -415,6 +432,7 @@ public sealed class WindowRenderingTests
             row.Preset = ResponsePreset.Custom;
             row.Saturation = 0.4;
             row.Deadzone = 0.5;
+            main.Profile.Save.Execute(null);
             return Task.CompletedTask;
         }, Narrow: true),
         new("add-binding", _ => { }, (main, _) =>
@@ -438,12 +456,22 @@ public sealed class WindowRenderingTests
             main.Profile.Rows.First(r => r.IsAxis).Mode = AxisMode.Rate;
             main.Profile.SelectedRow = main.Profile.Rows.First(r => r.IsAxis);
         }, Narrow: true),
+        new("update-failed", h =>
+        {
+            Ready(h);
+            h.Updates.Newest = "0.6.0";
+        }, (main, h) =>
+        {
+            h.Updates.Fault = new IOException("Connection lost.");
+            main.Setup.Updates.Act.Execute(null);
+            return Task.CompletedTask;
+        }, Narrow: true),
         new("update-available", h =>
         {
             Ready(h);
             h.Updates.Newest = "0.6.0";
         }),
-        // The download held part way, so the row shows its spinner where the button was.
+        // Hold the download part way to show progress without announcing each percentage.
         new("update-downloading", h =>
         {
             Ready(h);
@@ -650,7 +678,17 @@ public sealed class WindowRenderingTests
         Assert.All(live.Where(e => e.IsVisible), e => Assert.Equal((Live.GetText(e), AutomationLiveSetting.Polite),
             Live.PeerFor(e, Live.GetText(e)!) is { } peer ? (peer.GetName(), peer.GetLiveSetting()) : default));
         Assert.True(page != Page.Home || live.Any(e => e.IsVisible && Live.GetText(e) == main.Status.StateText), $"{where}: the state is not live");
-        Assert.True(main.Profile.Prompt is null || live.Any(e => e.IsVisible && Live.GetText(e) == main.Profile.Prompt), $"{where}: the capture prompt is not live");
+        Assert.True(main.Profile.Prompt is null || live.Any(e => e.IsVisible && Live.GetText(e) == main.Profile.Prompt.Title), $"{where}: the capture prompt is not live");
+        foreach (var control in Descendants<System.Windows.Controls.ContentControl>(window).Where(c => c.IsVisible && c.Content is Notice))
+        {
+            var notice = (Notice)control.Content;
+            var announcements = Descendants<FrameworkElement>(control).Where(e => e.IsVisible).Select(Live.GetText);
+            Assert.Contains(notice.SpokenTitle, announcements);
+            if (notice.Detail is not null)
+            {
+                Assert.Contains(notice.Detail, announcements);
+            }
+        }
         if (page == Page.Home)
         {
             foreach (var warning in main.Status.Warnings)

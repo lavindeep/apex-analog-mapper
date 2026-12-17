@@ -5,6 +5,10 @@ namespace ApexMapper.App.ViewModels;
 /// <summary>Sentence pieces the cards share.</summary>
 internal static class Wording
 {
+    // Diagnostics shared with logs and session code keep their original punctuation there.
+    public static string Hint(string text) =>
+        text.Contains(". ", StringComparison.Ordinal) || text.Contains(".\n", StringComparison.Ordinal) ? text : text.TrimEnd('.');
+
     /// <summary>"W", "W and S", "W, S and D".</summary>
     public static string List(IReadOnlyList<string> names) =>
         names.Count == 1 ? names[0] : string.Join(", ", names.Take(names.Count - 1)) + " and " + names[^1];

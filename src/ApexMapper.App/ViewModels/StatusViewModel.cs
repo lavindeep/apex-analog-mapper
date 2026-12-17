@@ -14,7 +14,10 @@ using ApexMapper.Windows.Session;
 namespace ApexMapper.App.ViewModels;
 
 /// <summary>The two lines on Home and the existing log entry, kept separate so window edits leave diagnostics unchanged.</summary>
-public sealed record StatusWarning(string Title, string Detail, string Log, string? Hint = null);
+public sealed record StatusWarning(string Title, string Detail, string Log, string? Hint = null)
+{
+    public Notice Message => new(Severity.Warning, Title, Detail);
+}
 
 public sealed record MappingTiming(string Median, string Percentile99, string? ControllerRate);
 
@@ -118,6 +121,28 @@ public sealed class StatusViewModel : ObservableObject
         _ => "Ready",
     };
 
+    public Notice? BlockerMessage => Blocker is not null ? new(Severity.Warning, StateText, Blocker)
+        : _startFailure is not null && _status.State == SessionState.Idle ? Failure : null;
+
+    public Notice? PreviousFailure => Blocker is null && _startFailure is not null ? null : Failure;
+
+    private Notice? Failure
+    {
+        get
+        {
+            if (_status.State != SessionState.Idle || _status.RestartRequired)
+            {
+                return null;
+            }
+            var failure = _startFailure ?? (_status.LastEnd is { Reason: not EndReason.UserStop } end ? end.Message : null);
+            return failure is null ? null : new(Severity.Error, _startFailure is null ? "Mapping stopped" : "Couldn't start mapping",
+                Wording.Hint(CanStart ? failure : WithoutRetry(failure)));
+        }
+    }
+
+    public Notice? UnsavedWarning => CanStart && _workspace.ProfileUnsaved
+        ? new(Severity.Warning, "Start uses saved bindings", "Save changes in Edit profiles first") : null;
+
     public bool IsMapping => _status.State is SessionState.Running or SessionState.Paused;
 
     public StatusTone Tone => _status.State switch
@@ -130,41 +155,25 @@ public sealed class StatusViewModel : ObservableObject
         _ => StatusTone.Ready,
     };
 
-    /// <summary>
-    /// While stopped: why the last session ended or the last start failed, or that Start
-    /// is ready. A stop the user asked for needs no reason. Hidden while a restart is
-    /// required: the end message would say to press Start, and the blocker says why not.
-    /// </summary>
+    /// <summary>Guidance for the current session state. Failures and unsaved edits get their own rows.</summary>
     public string? Reason
     {
         get
         {
             if (_status.State == SessionState.Paused)
             {
-                return "Reconnect the same keyboard to resume mapping.";
+                return "Reconnect the same keyboard to resume mapping";
             }
             if (_status.State == SessionState.Running && !_status.GameRunning)
             {
-                return "Launch your game and keep it in front.";
+                return "Launch your game and keep it in front";
             }
             // Where someone lands after switching away from a game that missed the controller.
             if (_status.State == SessionState.Running && _status.GameRunning && !_status.GameHasFocus && _gameElevation == Elevation.Visible)
             {
                 return "Switch to your game.\nNo controller? Stop, close the game, then Start and relaunch.";
             }
-            if (_status.State != SessionState.Idle || _status.RestartRequired)
-            {
-                return null;
-            }
-            var failure = _startFailure ?? (_status.LastEnd is { Reason: not EndReason.UserStop } end ? end.Message : null);
-            if (CanStart && _workspace.ProfileUnsaved)
-            {
-                const string unsaved = "Start uses saved bindings. Save changes in Edit profiles first.";
-                return failure is null ? unsaved : $"{failure}\n{unsaved}";
-            }
-            return failure is not null ? (CanStart ? failure : WithoutRetry(failure))
-                : CanStart ? "Start, then switch to your game."
-                : null;
+            return CanStart && Failure is null && !_workspace.ProfileUnsaved ? "Start, then switch to your game" : null;
         }
     }
 
@@ -216,7 +225,7 @@ public sealed class StatusViewModel : ObservableObject
     public ObservableCollection<StatusWarning> Warnings { get; } = [];
 
     /// <summary>What the app handled itself or that works as designed, so nothing needs doing. Changed in place like the warnings.</summary>
-    public ObservableCollection<string> Notes { get; } = [];
+    public ObservableCollection<Notice> Notes { get; } = [];
 
     /// <summary>A controller could not be removed; only a restart clears it.</summary>
     public bool RestartRequired => _status.RestartRequired;
@@ -398,7 +407,8 @@ public sealed class StatusViewModel : ObservableObject
         }
         Sync(Warnings, warnings);
         Sync(Notes, noteTexts);
-        foreach (var name in new[] { nameof(StateText), nameof(Tone), nameof(IsMapping), nameof(Reason), nameof(CanStart), nameof(CanStop), nameof(RestartRequired) })
+        foreach (var name in new[] { nameof(StateText), nameof(BlockerMessage), nameof(PreviousFailure), nameof(UnsavedWarning),
+            nameof(Tone), nameof(IsMapping), nameof(Reason), nameof(CanStart), nameof(CanStop), nameof(RestartRequired) })
         {
             Raise(name);
         }
@@ -435,54 +445,53 @@ public sealed class StatusViewModel : ObservableObject
     }
 
     /// <summary>The first thing Start waits for, in the order a new user meets them: the driver before anything they could spend time on.</summary>
-    /// <summary>Why Start is unavailable, a short title for the status card that names it, and the fix the card offers.</summary>
     private (string?, string, Fix) FindBlocker()
     {
         if (_status.RestartRequired)
         {
-            const string message = "Restart to remove the last virtual controller.";
-            return (_workspace.ProfileUnsaved ? message + " Save or discard changes in Edit profiles first." : message, "Restart needed", Fix.None);
+            const string message = "Restart to remove the last virtual controller";
+            return (_workspace.ProfileUnsaved ? message + ". Save or discard changes in Edit profiles first." : message, "Restart needed", Fix.None);
         }
         switch (_workspace.Driver)
         {
             case DriverState.Missing:
-                return ($"Install ViGEmBus {SetupViewModel.DriverVersion} from its official releases page.", "Controller driver not installed", Fix.Driver);
+                return ($"Install ViGEmBus {SetupViewModel.DriverVersion} from its official releases page", "Controller driver not installed", Fix.Driver);
             case DriverState.NotStarted:
-                return ("Restart your PC to start ViGEmBus.", "Controller driver not running", Fix.None);
+                return ("Restart your PC to start ViGEmBus", "Controller driver not running", Fix.None);
         }
         if (_workspace.Board is not { } board)
         {
-            return _workspace.ReadingFirmware ? ("Waiting for the firmware version.", "Reading the keyboard", Fix.None)
-                : _services.Keyboards.Current.Any(k => k.Known) ? ("Select the Apex Pro you want to use.", "Choose your keyboard", Fix.Keyboard)
-                : ("Plug in your Apex Pro.", "Keyboard not plugged in", Fix.None);
+            return _workspace.ReadingFirmware ? ("Waiting for the firmware version", "Reading the keyboard", Fix.None)
+                : _services.Keyboards.Current.Any(k => k.Known) ? ("Select the Apex Pro you want to use", "Choose your keyboard", Fix.Keyboard)
+                : ("Plug in your Apex Pro", "Keyboard not plugged in", Fix.None);
         }
         if (board.Firmware.Version is null)
         {
-            return ($"{board.Firmware.Problem} Reconnect the keyboard to retry.".TrimStart(), "Keyboard firmware not read", Fix.None);
+            return (board.Firmware.Problem is { Length: > 0 } problem ? $"{problem} Reconnect the keyboard to retry." : "Reconnect the keyboard to retry", "Keyboard firmware not read", Fix.None);
         }
         if (board.Unsupported)
         {
             return _services.Keyboards.Current.Count(k => k.Known) > 1
-                ? ("Choose another keyboard with readable sensors.", "Keyboard not supported", Fix.Keyboard)
-                : ("Plug in a supported Apex Pro.", "Keyboard not supported", Fix.None);
+                ? ("Choose another keyboard with readable sensors", "Keyboard not supported", Fix.Keyboard)
+                : ("Plug in a supported Apex Pro", "Keyboard not supported", Fix.None);
         }
         if (!board.CanReadSensors)
         {
-            return ("Run the sensor check under Try this keyboard.", "Keyboard not tested yet", Fix.Keyboard);
+            return ("Run the sensor check under Try this keyboard", "Keyboard not tested yet", Fix.Keyboard);
         }
         if (_workspace.GamePath is null)
         {
-            return ("Launch your game and select its window below.", "Choose your game", Fix.None);
+            return ("Launch your game and select its window below", "Choose your game", Fix.None);
         }
         if (_workspace.ActiveProfile is null)
         {
-            return ("Choose another profile.", "Profile could not be loaded", Fix.None);
+            return ("Choose another profile", "Profile could not be loaded", Fix.None);
         }
         if (Compile(out var uncalibrated) is null)
         {
-            return ($"Calibrate {Wording.List([.. uncalibrated.Select(_services.KeyName)])} first.", "Keys need calibrating", Fix.Calibration);
+            return ($"Calibrate {Wording.List([.. uncalibrated.Select(_services.KeyName)])} first", "Keys need calibrating", Fix.Calibration);
         }
-        return (_services.Session.WhyNotStartable(board.Id)?.Message, "Not ready", Fix.None);
+        return (_services.Session.WhyNotStartable(board.Id) is { } reason ? Wording.Hint(reason.Message) : null, "Not ready", Fix.None);
     }
 
     /// <summary>The active profile against the chosen board's calibration; null with the keys still to calibrate (F7).</summary>
@@ -517,10 +526,10 @@ public sealed class StatusViewModel : ObservableObject
         }
     }
 
-    private (List<StatusWarning> Warnings, List<(string Text, string Log)> Notes) FindWarnings()
+    private (List<StatusWarning> Warnings, List<(Notice Text, string Log)> Notes) FindWarnings()
     {
         var warnings = new List<StatusWarning>();
-        var notes = new List<(string Text, string Log)>();
+        var notes = new List<(Notice Text, string Log)>();
         var status = _status;
         if (IsMapping)
         {
@@ -531,7 +540,7 @@ public sealed class StatusViewModel : ObservableObject
                     "Readings are late or missing. If this lasts, stop mapping and reconnect the keyboard.",
                     $"{status.FallbackKeys} analog {(one ? "key is" : "keys are")} working as {(one ? "an on/off key" : "on/off keys")} because {(one ? "its" : "their")} readings are late or missing. " +
                     $"{(one ? "It turns" : "They turn")} analog again when the readings return. If this lasts, stop mapping, then unplug the keyboard and plug it back in.",
-                    "Analog control resumes when readings return."));
+                    "Analog control resumes when readings return"));
             }
             if (_stuckAtLimit.Count > 0)
             {
@@ -548,20 +557,20 @@ public sealed class StatusViewModel : ObservableObject
             }
             if (status.KeysAwaitingRelease)
             {
-                notes.Add(("Release held keys to enable them.", "A key that was already down stays off until you release it once."));
+                notes.Add((new(Severity.Info, "Release held keys to enable them"), "A key that was already down stays off until you release it once."));
             }
             if (status.HookReinstalls > 0)
             {
-                notes.Add((status.HookReinstalls == 1
-                    ? "Windows disabled key blocking once. It's back on."
-                    : $"Windows disabled key blocking {status.HookReinstalls} times. It's back on.",
+                notes.Add((new(Severity.Info, "Key blocking is back on", status.HookReinstalls == 1
+                    ? "Windows disabled key blocking once"
+                    : $"Windows disabled key blocking {status.HookReinstalls} times"),
                     status.HookReinstalls == 1
                         ? "Windows turned off key blocking once, and the app turned it back on."
                         : $"Windows turned off key blocking {status.HookReinstalls} times, and the app turned it back on each time."));
             }
             if (_otherKeyboardSeen)
             {
-                notes.Add(("A mapped key came from another keyboard. Mapping blocks these keys on every keyboard.",
+                notes.Add((new(Severity.Info, "A mapped key came from another keyboard", "Mapping blocks these keys on every keyboard"),
                     "A mapped key was pressed on another keyboard. While mapping, mapped keys are blocked on every keyboard, not just the Apex Pro."));
             }
         }
@@ -569,17 +578,17 @@ public sealed class StatusViewModel : ObservableObject
         {
             var names = Wording.List([.. _recalibrate.Keys.Select(_services.KeyName)]);
             var one = _recalibrate.Count == 1;
-            warnings.Add(new($"{names} exceeded the calibrated depth", $"Calibrate {names} again.",
+            warnings.Add(new($"{names} exceeded the calibrated depth", $"Calibrate {names} again",
                 $"While mapping, {names} pressed deeper than when {(one ? "it was" : "they were")} calibrated. Calibrate {names} again."));
         }
         if (_workspace.Board is { Verified: false, CanReadSensors: true } board)
         {
-            warnings.Add(new($"{board.Info.Name} is untested", "If mapping acts oddly, stop and report it on GitHub.",
+            warnings.Add(new($"{board.Info.Name} is untested", "If mapping acts oddly, stop and report it on GitHub",
                 $"The {board.Info.Name} is not on the tested list yet. If mapping acts oddly, stop it and report it on GitHub."));
         }
         if (_workspace.SettingsProblem is { } settings)
         {
-            warnings.Add(new("Settings problem", settings, settings));
+            warnings.Add(new("Settings problem", Wording.Hint(settings), settings));
         }
         return (warnings, notes);
     }

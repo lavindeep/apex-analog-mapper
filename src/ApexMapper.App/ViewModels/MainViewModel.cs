@@ -71,7 +71,7 @@ public sealed class MainViewModel : ObservableObject
             }
             if (value != Page.Keyboard)
             {
-                Keyboard.StopCheck("The check stopped when you left the Keyboard page. Run it again.", "Leaving Keyboard stopped the check. Try again.");
+                Keyboard.StopCheck("The check stopped when you left the Keyboard page. Run it again.", "Leaving Keyboard stopped the check");
             }
             Profile.IsOpen = value == Page.Profile;
             Calibration.IsOpen = value == Page.Calibration;
@@ -129,7 +129,7 @@ public sealed class MainViewModel : ObservableObject
     public void OnDeactivated()
     {
         Profile.CancelCapture.Execute(null);
-        Keyboard.StopCheck("The check stopped when you switched to another window. Run it again.", "Switching windows stopped the check. Try again.");
+        Keyboard.StopCheck("The check stopped when you switched to another window. Run it again.", "Switching windows stopped the check");
     }
 
     public int TickIntervalMs => Calibration.IsOpen || Profile.IsOpen || Profile.IsCapturing || Keyboard.IsChecking ? FastTickMs : SlowTickMs;

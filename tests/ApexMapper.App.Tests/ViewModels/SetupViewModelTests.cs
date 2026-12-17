@@ -20,7 +20,7 @@ public sealed class SetupViewModelTests : IDisposable
         Assert.Equal("Settings. Controller driver missing.", setup.Summary);
         Assert.Equal(DriverState.Missing, _h.Workspace.Driver);
         Assert.True(setup.DriverMissing);
-        Assert.Contains(SetupViewModel.DriverVersion, setup.DriverText);
+        Assert.Contains(SetupViewModel.DriverVersion, setup.DriverStatus.Detail);
         setup.OpenDriverPage.Execute(null);
         Assert.Equal([SetupViewModel.DriverPage], _h.Opened);
 
@@ -28,7 +28,7 @@ public sealed class SetupViewModelTests : IDisposable
         setup.Recheck();
         Assert.False(setup.DriverMissing);
         Assert.False(setup.DriverReady);
-        Assert.Contains("Restart your PC", setup.DriverText);
+        Assert.Contains("Restart your PC", setup.DriverStatus.Detail);
 
         _h.DriverCheck = () => DriverState.Running;
         setup.Recheck();
@@ -46,6 +46,6 @@ public sealed class SetupViewModelTests : IDisposable
 
         Assert.False(setup.DriverMissing);
         Assert.False(setup.DriverReady);
-        Assert.StartsWith("ViGEmBus status unknown", setup.DriverText);
+        Assert.StartsWith("ViGEmBus status unknown", setup.DriverStatus.Title);
     }
 }
