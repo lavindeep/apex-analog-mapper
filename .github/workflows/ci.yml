@@ -30,13 +30,17 @@ jobs:
         run: |
           const { appendFileSync } = require('node:fs')
           const env = process.env
+          const start = Date.now()
+          console.log('Checking recent Windows runs')
           async function get(path) {
             const response = await fetch(`${env.GITHUB_API_URL}/repos/${env.GITHUB_REPOSITORY}/${path}`, {
               headers: { Authorization: `Bearer ${env.GH_TOKEN}` },
               signal: AbortSignal.timeout(5000)
             })
             if (!response.ok) throw Error(`${path}: HTTP ${response.status}`)
-            return response.json()
+            const data = await response.json()
+            console.log(`${Date.now() - start} ms: ${path}`)
+            return data
           }
           async function inputs(sha) {
             const { tree, truncated } = await get(`git/trees/${sha}`)
@@ -47,8 +51,8 @@ jobs:
           }
           async function findBuild() {
             const [{ workflow_runs }, { artifacts }, current] = await Promise.all([
-              get('actions/workflows/ci.yml/runs?status=success&per_page=20&exclude_pull_requests=true'),
-              get('actions/artifacts?per_page=60'), inputs(env.GITHUB_SHA)
+              get('actions/workflows/ci.yml/runs?status=success&per_page=6&exclude_pull_requests=true'),
+              get('actions/artifacts?per_page=12'), inputs(env.GITHUB_SHA)
             ])
             for (const run of workflow_runs) {
               if (run.conclusion !== 'success' || !['push', 'pull_request'].includes(run.event)) continue
@@ -80,24 +84,24 @@ jobs:
         if: steps.previous.outputs.verified != 'true'
         with:
           persist-credentials: false
-      - name: Build
-        if: steps.previous.outputs.verified != 'true'
-        run: dotnet build ApexAnalogMapper.slnx -c Release
-      - name: Test and pack
+      - name: Build, test and pack
         id: tests
         if: steps.previous.outputs.verified != 'true'
         env:
           APEX_SCREENSHOTS: ${{ runner.temp }}\screenshots
+          DOTNET_CLI_TELEMETRY_OPTOUT: 1
+          DOTNET_GENERATE_ASPNET_CERTIFICATE: false
         run: |
-          # Tests read their own build output. Publish writes to win-x64 and packages that copy.
+          # Publishing for win-x64 needs a separate NuGet restore and intermediate files.
           $pack = Start-Job -WorkingDirectory $PWD -ScriptBlock {
             $ErrorActionPreference = 'Stop'
+            $env:ArtifactsPath = Join-Path $env:RUNNER_TEMP 'package'
             dotnet tool install -g vpk --version 1.2.0
             if ($LASTEXITCODE) { throw "Velopack installation failed." }
             scripts/pack.ps1 -Version "0.1.0-ci.$env:GITHUB_RUN_NUMBER"
             if ($LASTEXITCODE) { throw "Packaging failed." }
           }
-          dotnet test ApexAnalogMapper.slnx -c Release --no-build
+          dotnet test ApexAnalogMapper.slnx -c Release
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Receive-Job $pack -Wait -AutoRemoveJob
       - name: Upload window screenshots
@@ -114,7 +118,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: apex-analog-mapper-ci-${{ github.run_number }}
-          path: releases/
+          path: releases/ApexAnalogMapper-win-Portable.zip
           retention-days: 7
           if-no-files-found: error
           compression-level: 0
