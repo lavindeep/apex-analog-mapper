@@ -26,6 +26,7 @@ jobs:
         if: github.run_attempt == '1'
         env:
           GH_TOKEN: ${{ github.token }}
+          PUSH_TREE: ${{ github.event.head_commit.tree_id }}
         run: |
           function Read-Response($request) {
             $request.GetAwaiter().GetResult() | ConvertFrom-Json
@@ -47,7 +48,7 @@ jobs:
             $current = $api.GetStringAsync("git/trees/$env:GITHUB_SHA")
             $files = $api.GetStringAsync('actions/artifacts?per_page=40')
             $runs = $api.GetStringAsync('actions/workflows/ci.yml/runs?status=success&per_page=10&exclude_pull_requests=true')
-            $artifacts = (Read-Response $files).artifacts | Where-Object { !$_.expired -and $_.size_in_bytes -gt 0 }
+            $artifacts = (Read-Response $files).artifacts | Where-Object { $_.expired -eq $false -and $_.size_in_bytes -gt 0 }
             foreach ($run in (Read-Response $runs).workflow_runs) {
               if ($run.conclusion -ne 'success' -or $run.event -notin 'push','pull_request') { continue }
               if ($run.head_repository.full_name -ne $env:GITHUB_REPOSITORY -or $run.id -eq $env:GITHUB_RUN_ID) { continue }
@@ -60,12 +61,13 @@ jobs:
                 # The branch tip can differ from the merge commit the PR job tested.
                 $jobs = (Read-Response $api.GetStringAsync("actions/runs/$($run.id)/jobs")).jobs
                 $steps = ($jobs | Where-Object { $_.name -eq 'build' -and $_.conclusion -eq 'success' }).steps
-                $upload = $steps | Where-Object { $_.conclusion -eq 'success' -and $_.name -like 'Upload package for *' }
-                if ($upload.name -cnotmatch '^Upload package for ([0-9a-f]{40})$') { break }
+                $build = $steps | Where-Object { $_.conclusion -eq 'success' -and $_.name -like 'Test and pack *' }
+                if ($build.name -cnotmatch '^Test and pack ([0-9a-f]{40})$') { break }
                 $sha = $Matches[1]
               }
               if ($sha -cnotmatch '^[0-9a-f]{40}$') { break }
-              if ((Read-Inputs $current) -ceq (Read-Inputs $api.GetStringAsync("git/trees/$sha"))) {
+              $sameTree = $env:PUSH_TREE -and $run.event -eq 'push' -and $run.head_commit.tree_id -ceq $env:PUSH_TREE
+              if ($sameTree -or (Read-Inputs $current) -ceq (Read-Inputs $api.GetStringAsync("git/trees/$sha"))) {
                 $message = "Build inputs match [CI run $number]($($run.html_url)). Download the tested package and screenshots there."
                 Write-Host $message
                 $message >> $env:GITHUB_STEP_SUMMARY
@@ -78,44 +80,11 @@ jobs:
           } finally {
             $api.Dispose()
           }
-      - name: Build, test and pack
-        id: tests
+      - name: Fetch the exact revision
         if: steps.previous.outputs.verified != 'true'
-        env:
-          APEX_SCREENSHOTS: ${{ runner.temp }}\screenshots
-          DOTNET_CLI_TELEMETRY_OPTOUT: 1
-          DOTNET_GENERATE_ASPNET_CERTIFICATE: false
+        id: checkout
         run: |
           git -c advice.detachedHead=false clone --depth=1 --no-tags --revision="$env:GITHUB_SHA" "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY.git" .
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-
-          # Publishing for win-x64 needs a separate NuGet restore and intermediate files.
-          $pack = Start-Job -WorkingDirectory $PWD -ScriptBlock {
-            $ErrorActionPreference = 'Stop'
-            $env:ArtifactsPath = Join-Path $env:RUNNER_TEMP 'package'
-            dotnet tool install -g vpk --version 1.2.0
-            if ($LASTEXITCODE) { throw "Velopack installation failed." }
-            scripts/pack.ps1 -Version "0.1.0-ci.$env:GITHUB_RUN_NUMBER"
-            if ($LASTEXITCODE) { throw "Packaging failed." }
-          }
-          dotnet test ApexAnalogMapper.slnx -c Release
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          Receive-Job $pack -Wait -AutoRemoveJob
-      - name: Upload window screenshots
-        if: ${{ !cancelled() && (steps.tests.outcome == 'success' || steps.tests.outcome == 'failure') }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: window-screenshots-${{ github.run_number }}
-          path: ${{ runner.temp }}\screenshots\
-          retention-days: 7
-          if-no-files-found: error
-          compression-level: 0
-      - name: Upload package for ${{ github.sha }}
-        if: steps.tests.outcome == 'success'
-        uses: actions/upload-artifact@v4
-        with:
-          name: apex-analog-mapper-ci-${{ github.run_number }}
-          path: releases/ApexAnalogMapper-win-Portable.zip
-          retention-days: 7
-          if-no-files-found: error
-          compression-level: 0
+      - name: Test and pack ${{ github.sha }}
+        if: steps.checkout.outcome == 'success'
+        uses: ./.github/actions/windows-ci
