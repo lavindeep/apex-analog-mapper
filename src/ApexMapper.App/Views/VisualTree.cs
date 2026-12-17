@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 
 namespace ApexMapper.App.Views;
@@ -17,5 +18,13 @@ internal static class VisualTree
                 yield return nested;
             }
         }
+    }
+
+    public static void ArrangeEditor(double width, Border panel)
+    {
+        var stacked = width < 784;
+        DockPanel.SetDock(panel, stacked ? Dock.Top : Dock.Left);
+        panel.Width = stacked ? double.NaN : 328;
+        panel.Margin = stacked ? new Thickness(0, 0, 0, 16) : new Thickness(0, 0, 16, 0);
     }
 }

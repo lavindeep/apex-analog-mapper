@@ -1,0 +1,213 @@
+<UserControl x:Class="ApexMapper.App.Views.CalibrationPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:vm="clr-namespace:ApexMapper.App.ViewModels"
+             xmlns:views="clr-namespace:ApexMapper.App.Views"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance vm:CalibrationViewModel}" SizeChanged="OnSizeChanged">
+  <UserControl.Resources>
+    <Style x:Key="Mark" TargetType="Rectangle">
+      <Setter Property="Width" Value="2" />
+      <Setter Property="Height" Value="28" />
+      <Setter Property="Margin" Value="-1,0,0,0" />
+      <Setter Property="Fill" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+    </Style>
+  </UserControl.Resources>
+
+  <StackPanel>
+    <ui:TextBlock Style="{StaticResource SectionTitle}" Margin="0" Text="{Binding Summary}" views:Live.Text="{Binding Summary}" />
+    <ui:TextBlock Style="{StaticResource Caption}" Margin="{StaticResource AboveCaption}" Text="{Binding KeysNote}" views:Live.Text="{Binding KeysNote}"
+                  Visibility="{Binding KeysNote, Converter={StaticResource ShowWhenPresent}}" />
+    <Border Style="{StaticResource Panel}" Margin="{StaticResource AboveAction}" Visibility="{Binding Blocker, Converter={StaticResource ShowWhenPresent}}">
+      <DockPanel>
+        <ui:Button DockPanel.Dock="Right" Margin="16,0,0,0" Style="{StaticResource PrimaryButton}" Content="Open Keyboard"
+                   Command="{Binding DataContext.OpenKeyboard, RelativeSource={RelativeSource AncestorType=Window}}"
+                   Visibility="{Binding BlockerOpensKeyboard, Converter={StaticResource ShowWhenTrue}}" />
+        <ui:Button DockPanel.Dock="Right" Margin="16,0,0,0" Style="{StaticResource PrimaryButton}" Content="Open Profile"
+                   Command="{Binding DataContext.OpenProfile, RelativeSource={RelativeSource AncestorType=Window}}"
+                   Visibility="{Binding BlockerOpensProfile, Converter={StaticResource ShowWhenTrue}}" />
+        <ContentControl Style="{StaticResource MessageRow}" Content="{Binding BlockerMessage}" />
+      </DockPanel>
+    </Border>
+    <Border Style="{StaticResource Panel}" Margin="{StaticResource AboveAction}" Visibility="{Binding Problem, Converter={StaticResource ShowWhenPresent}}">
+      <ContentControl Style="{StaticResource MessageRow}" Content="{Binding Problem}" />
+    </Border>
+
+    <DockPanel Margin="0,16,0,0" Visibility="{Binding ShowsKeys, Converter={StaticResource ShowWhenTrue}}">
+      <Border x:Name="ListPanel" Style="{StaticResource Panel}" Padding="4" VerticalAlignment="Top">
+        <ListBox x:Name="Keys" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" AutomationProperties.Name="Calibration keys"
+                 ItemContainerStyle="{StaticResource SelectionRow}" Template="{StaticResource PageList}"
+                 IsEnabled="{Binding CanCalibrate}" Grid.IsSharedSizeScope="True">
+          <ListBox.Style>
+            <Style TargetType="ListBox" BasedOn="{StaticResource {x:Type ListBox}}">
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding IsBusy}" Value="True">
+                  <Setter Property="IsHitTestVisible" Value="False" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </ListBox.Style>
+          <ListBox.ItemTemplate>
+            <DataTemplate DataType="vm:CalibrationRowViewModel">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" SharedSizeGroup="KeyName" />
+                  <ColumnDefinition />
+                  <ColumnDefinition Width="Auto" SharedSizeGroup="KeyState" />
+                </Grid.ColumnDefinitions>
+                <Border Style="{StaticResource Keycap}" HorizontalAlignment="Left" MaxWidth="104">
+                  <ui:TextBlock Style="{StaticResource KeycapText}" Text="{Binding Name}" TextWrapping="Wrap" />
+                </Border>
+                <UserControl Grid.Column="1" Margin="8,0,12,0" Focusable="False" AutomationProperties.Name="{Binding Name, StringFormat='{}{0} sensor reading'}"
+                             AutomationProperties.ItemStatus="{Binding ReadingText}">
+                  <Grid x:Name="MiniBar" Height="16" VerticalAlignment="Center" ToolTip="{Binding BarText}" Background="Transparent">
+                    <Border Height="4" CornerRadius="2" Background="{DynamicResource ControlStrongFillColorDisabledBrush}" />
+                    <Border Height="4" CornerRadius="2" HorizontalAlignment="Left" Background="{DynamicResource AccentFillColorDefaultBrush}">
+                      <Border.Width>
+                        <MultiBinding Converter="{StaticResource FractionOfLength}">
+                          <Binding Path="Fill" />
+                          <Binding Path="ActualWidth" ElementName="MiniBar" />
+                        </MultiBinding>
+                      </Border.Width>
+                    </Border>
+                  </Grid>
+                </UserControl>
+                <ui:TextBlock Grid.Column="2" Style="{StaticResource Caption}" VerticalAlignment="Center" Text="{Binding StateText}" views:Live.Text="{Binding StateText}" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Border>
+
+      <Border x:Name="Editor" Style="{StaticResource Panel}" VerticalAlignment="Top" DataContext="{Binding SelectedRow}"
+              Visibility="{Binding Converter={StaticResource ShowWhenPresent}}">
+        <StackPanel>
+          <DockPanel>
+            <Border Style="{StaticResource Keycap}">
+              <ui:TextBlock Style="{StaticResource KeycapText}" Text="{Binding Name}" />
+            </Border>
+            <ui:TextBlock Style="{StaticResource RowTitle}" Margin="4,0,0,0" VerticalAlignment="Center" Text="Sensor reading" />
+            <ui:TextBlock Style="{StaticResource Stat}" VerticalAlignment="Center" HorizontalAlignment="Right" Text="{Binding ReadingText}" />
+          </DockPanel>
+          <!-- The reading changes every tick. Screen readers can query it without announcing each sample. -->
+          <UserControl Margin="0,12,0,0" Focusable="False" AutomationProperties.Name="{Binding Name, StringFormat='{}{0} sensor reading'}"
+                       AutomationProperties.ItemStatus="{Binding BarText}">
+            <Grid x:Name="Bar" Height="28" VerticalAlignment="Center" ToolTip="{Binding BarText}" Background="Transparent">
+              <Border Height="12" CornerRadius="6" Background="{DynamicResource ControlStrongFillColorDisabledBrush}" />
+              <Border Height="12" CornerRadius="6" HorizontalAlignment="Left" Background="{DynamicResource AccentFillColorDefaultBrush}">
+                <Border.Width>
+                  <MultiBinding Converter="{StaticResource FractionOfLength}">
+                    <Binding Path="Fill" />
+                    <Binding Path="ActualWidth" ElementName="Bar" />
+                  </MultiBinding>
+                </Border.Width>
+              </Border>
+              <Canvas>
+                <Rectangle Style="{StaticResource Mark}"
+                           Visibility="{Binding RestMark, Converter={StaticResource ShowWhenPresent}}">
+                  <Canvas.Left>
+                    <MultiBinding Converter="{StaticResource FractionOfLength}">
+                      <Binding Path="RestMark" />
+                      <Binding Path="ActualWidth" ElementName="Bar" />
+                    </MultiBinding>
+                  </Canvas.Left>
+                </Rectangle>
+                <Rectangle Style="{StaticResource Mark}"
+                           Visibility="{Binding FullMark, Converter={StaticResource ShowWhenPresent}}">
+                  <Canvas.Left>
+                    <MultiBinding Converter="{StaticResource FractionOfLength}">
+                      <Binding Path="FullMark" />
+                      <Binding Path="ActualWidth" ElementName="Bar" />
+                    </MultiBinding>
+                  </Canvas.Left>
+                </Rectangle>
+              </Canvas>
+            </Grid>
+          </UserControl>
+          <ui:TextBlock Style="{StaticResource Caption}" Margin="{StaticResource AboveCaption}" Text="{Binding StatusText}" views:Live.Text="{Binding StatusText}"
+                        Visibility="{Binding ShowsStatus, Converter={StaticResource ShowWhenTrue}}" />
+          <ui:TextBlock Style="{StaticResource Caption}" Margin="{StaticResource AboveCaption}" Text="{Binding WaitingText}" views:Live.Text="{Binding WaitingText}"
+                        Visibility="{Binding WaitingText, Converter={StaticResource ShowWhenPresent}}" />
+          <ContentControl Style="{StaticResource DividedMessage}" Content="{Binding ReadingNotice}" />
+          <ContentControl Style="{StaticResource DividedMessage}" Content="{Binding DataContext.SensorProblem, RelativeSource={RelativeSource AncestorType=views:CalibrationPage}}" />
+          <ContentControl x:Name="StepMessage" Style="{StaticResource DividedMessage}" Content="{Binding Message}"
+                          Focusable="True" KeyboardNavigation.IsTabStop="False" />
+          <StackPanel Margin="{StaticResource AboveAction}" Visibility="{Binding ShowsSteps, Converter={StaticResource ShowWhenTrue}}">
+            <Border Style="{StaticResource Divider}" />
+            <DockPanel Style="{StaticResource Row}">
+              <Border Style="{StaticResource StepNumber}" Visibility="{Binding PressedIsNext, Converter={StaticResource ShowWhenAbsent}}">
+                <ui:TextBlock Style="{StaticResource StepNumberText}" Text="1" />
+              </Border>
+              <ui:SymbolIcon Style="{StaticResource StepDone}" Visibility="{Binding PressedIsNext, Converter={StaticResource ShowWhenTrue}}" AutomationProperties.Name="Step 1 done" />
+              <ui:Button x:Name="ReleasedButton" DockPanel.Dock="Right" Margin="12,0,0,0" Content="Set released" Command="{Binding SetReleased}"
+                         AutomationProperties.Name="{Binding Name, StringFormat='Set released for {0}'}">
+                <ui:Button.Style>
+                  <Style TargetType="ui:Button" BasedOn="{StaticResource PrimaryButton}">
+                    <Style.Triggers>
+                      <Trigger Property="IsEnabled" Value="False">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                      </Trigger>
+                      <DataTrigger Binding="{Binding PressedIsNext}" Value="True">
+                        <Setter Property="Appearance" Value="Secondary" />
+                      </DataTrigger>
+                      <DataTrigger Binding="{Binding IsCalibrated}" Value="True">
+                        <Setter Property="Appearance" Value="Secondary" />
+                      </DataTrigger>
+                      <DataTrigger Binding="{Binding HasReading}" Value="False">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </ui:Button.Style>
+              </ui:Button>
+              <ui:TextBlock Style="{StaticResource Body}" VerticalAlignment="Center" Text="{Binding Name, StringFormat='Release {0}'}" />
+            </DockPanel>
+            <Border Style="{StaticResource Divider}" />
+            <DockPanel Style="{StaticResource Row}">
+              <Border Style="{StaticResource StepNumber}"><ui:TextBlock Style="{StaticResource StepNumberText}" Text="2" /></Border>
+              <ui:Button x:Name="PressedButton" DockPanel.Dock="Right" Margin="12,0,0,0" Content="Set fully pressed" Command="{Binding SetPressed}"
+                         AutomationProperties.Name="{Binding Name, StringFormat='Set fully pressed for {0}'}">
+                <ui:Button.Style>
+                  <Style TargetType="ui:Button" BasedOn="{StaticResource SecondaryButton}">
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding PressedIsNext}" Value="True">
+                        <Setter Property="Appearance" Value="Primary" />
+                      </DataTrigger>
+                      <Trigger Property="IsEnabled" Value="False">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                      </Trigger>
+                      <DataTrigger Binding="{Binding HasReading}" Value="False">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </ui:Button.Style>
+              </ui:Button>
+              <ui:TextBlock Style="{StaticResource Body}" VerticalAlignment="Center" Text="{Binding Name, StringFormat='Hold {0} all the way down'}" />
+            </DockPanel>
+            <Border Style="{StaticResource Divider}" />
+          </StackPanel>
+          <DockPanel Margin="{StaticResource AboveAction}" Visibility="{Binding ShowsSensorStep, Converter={StaticResource ShowWhenTrue}}">
+            <ui:Button Visibility="{Binding IsBusy, Converter={StaticResource ShowWhenAbsent}}" x:Name="Learn" DockPanel.Dock="Right" Margin="12,0,0,0" Style="{StaticResource SecondaryButton}" Content="Find sensor" Command="{Binding Learn}"
+                       AutomationProperties.Name="{Binding Name, StringFormat='Find sensor for {0}'}" />
+            <ui:TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center"
+                          Text="{Binding Name, StringFormat='Release all keys. Hold {0} when prompted.'}" />
+          </DockPanel>
+          <DockPanel Margin="0,8,0,0" Visibility="{Binding ShowsSensorHint, Converter={StaticResource ShowWhenTrue}}">
+            <ui:Button x:Name="FindAgain" DockPanel.Dock="Right" Style="{StaticResource SubtleButton}" Content="Find sensor" Command="{Binding Learn}"
+                       AutomationProperties.Name="{Binding Name, StringFormat='Find sensor for {0}'}" />
+            <ui:TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center" Text="{Binding Name, StringFormat='Does the bar stay still when you press {0}?'}" />
+          </DockPanel>
+          <DockPanel Margin="{StaticResource AboveAction}" Visibility="{Binding IsSaved, Converter={StaticResource ShowWhenTrue}}" LastChildFill="False">
+            <ui:Button x:Name="Next" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="Next key" AutomationProperties.Name="{Binding NextKey.Name, StringFormat='Calibrate {0}', FallbackValue=Next}"
+                       Visibility="{Binding NextKey, Converter={StaticResource ShowWhenPresent}}" Click="OnNext" />
+            <ui:Button x:Name="Again" Style="{StaticResource SubtleButton}" Content="Calibrate again" Click="OnAgain" />
+          </DockPanel>
+        </StackPanel>
+      </Border>
+    </DockPanel>
+  </StackPanel>
+</UserControl>
