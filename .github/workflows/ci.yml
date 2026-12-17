@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: windows-2022
+    runs-on: windows-latest
     timeout-minutes: 10
     defaults:
       run:
@@ -24,10 +24,12 @@ jobs:
       - name: Find a tested build with the same inputs
         id: previous
         if: github.run_attempt == '1'
+        shell: pwsh -NoProfile -NonInteractive -File {0}
         env:
           GH_TOKEN: ${{ github.token }}
           PUSH_TREE: ${{ github.event.head_commit.tree_id }}
         run: |
+          $ErrorActionPreference = 'Stop'
           function Read-Response($request) {
             $request.GetAwaiter().GetResult() | ConvertFrom-Json
           }
