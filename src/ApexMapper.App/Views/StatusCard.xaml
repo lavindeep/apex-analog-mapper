@@ -23,121 +23,143 @@
       <Setter Property="Margin" Value="{StaticResource AboveCaption}" />
       <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
     </Style>
-    <Style x:Key="Fix" TargetType="ui:Button" BasedOn="{StaticResource PrimaryButton}">
-      <Setter Property="Margin" Value="{StaticResource AboveAction}" />
-      <Setter Property="HorizontalAlignment" Value="Left" />
+    <Style x:Key="Notice" TargetType="Border">
+      <Setter Property="Margin" Value="0,8,0,0" />
+      <Setter Property="Padding" Value="0,8,0,0" />
+      <Setter Property="BorderThickness" Value="0,1,0,0" />
+      <Setter Property="BorderBrush" Value="{DynamicResource DividerStrokeColorDefaultBrush}" />
     </Style>
   </UserControl.Resources>
 
-  <StackPanel Margin="0,12,0,0">
-    <Grid>
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition />
-        <ColumnDefinition Width="Auto" />
-      </Grid.ColumnDefinitions>
-      <DockPanel VerticalAlignment="Center">
-        <Ellipse Width="10" Height="10" Margin="0,4,12,0" VerticalAlignment="Center">
-          <Ellipse.Style>
-            <Style TargetType="Ellipse">
-              <Setter Property="Fill" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+  <Border Style="{StaticResource Panel}">
+    <StackPanel>
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <StackPanel VerticalAlignment="Center">
+          <DockPanel VerticalAlignment="Center">
+            <Ellipse Width="8" Height="8" Margin="0,0,8,0" VerticalAlignment="Center">
+              <Ellipse.Style>
+                <Style TargetType="Ellipse">
+                  <Setter Property="Fill" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding Tone}" Value="{x:Static vm:StatusTone.NotReady}">
+                      <Setter Property="Fill" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Tone}" Value="{x:Static vm:StatusTone.Busy}">
+                      <Setter Property="Fill" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Tone}" Value="{x:Static vm:StatusTone.Mapping}">
+                      <Setter Property="Fill" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Tone}" Value="{x:Static vm:StatusTone.Paused}">
+                      <Setter Property="Fill" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </Ellipse.Style>
+            </Ellipse>
+            <ui:TextBlock Style="{StaticResource SectionTitle}" Margin="0" Text="{Binding StateText}" views:Live.Text="{Binding StateText}" />
+          </DockPanel>
+          <ui:TextBlock Style="{StaticResource Explanation}" Text="{Binding Reason}" views:Live.Text="{Binding Reason}"
+                        Visibility="{Binding Reason, Converter={StaticResource ShowWhenPresent}}" />
+          <ui:TextBlock Style="{StaticResource Explanation}" Text="{Binding Blocker}" views:Live.Text="{Binding Blocker}"
+                        Visibility="{Binding Blocker, Converter={StaticResource ShowWhenPresent}}" />
+        </StackPanel>
+        <!-- The same focus target starts and stops a session. Only the available action gets the accent. -->
+        <ui:Button Grid.Column="1" Margin="16,0,0,0" AutomationProperties.HelpText="{Binding Blocker, TargetNullValue=''}"
+                   ToolTip="{Binding Blocker}" ToolTipService.ShowOnDisabled="True">
+          <ui:Button.Style>
+            <Style TargetType="ui:Button" BasedOn="{StaticResource PrimaryButton}">
+              <Setter Property="Content" Value="Start" />
+              <Setter Property="Icon" Value="{ui:SymbolIcon Play24}" />
+              <Setter Property="Command" Value="{Binding Start}" />
               <Style.Triggers>
-                <DataTrigger Binding="{Binding Tone}" Value="{x:Static vm:StatusTone.NotReady}">
-                  <Setter Property="Fill" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                <DataTrigger Binding="{Binding BlockedByKeyboard}" Value="True">
+                  <Setter Property="Content" Value="Open Keyboard" />
+                  <Setter Property="Icon" Value="{x:Null}" />
+                  <Setter Property="Command" Value="{Binding GoToKeyboard}" />
                 </DataTrigger>
-                <DataTrigger Binding="{Binding Tone}" Value="{x:Static vm:StatusTone.Busy}">
-                  <Setter Property="Fill" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                <DataTrigger Binding="{Binding BlockedByCalibration}" Value="True">
+                  <Setter Property="Content" Value="Calibrate" />
+                  <Setter Property="Icon" Value="{x:Null}" />
+                  <Setter Property="Command" Value="{Binding GoToCalibration}" />
                 </DataTrigger>
-                <DataTrigger Binding="{Binding Tone}" Value="{x:Static vm:StatusTone.Mapping}">
-                  <Setter Property="Fill" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                <DataTrigger Binding="{Binding BlockedByDriver}" Value="True">
+                  <Setter Property="Content" Value="Open ViGEmBus releases" />
+                  <Setter Property="Icon" Value="{ui:SymbolIcon Open24}" />
+                  <Setter Property="Command" Value="{Binding OpenDriverPage}" />
                 </DataTrigger>
-                <DataTrigger Binding="{Binding Tone}" Value="{x:Static vm:StatusTone.Paused}">
-                  <Setter Property="Fill" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                <DataTrigger Binding="{Binding RestartRequired}" Value="True">
+                  <Setter Property="Content" Value="Restart the app" />
+                  <Setter Property="Icon" Value="{x:Null}" />
+                  <Setter Property="Command" Value="{Binding Restart}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding CanStop}" Value="True">
+                  <Setter Property="Content" Value="Stop" />
+                  <Setter Property="Icon" Value="{ui:SymbolIcon Stop24}" />
+                  <Setter Property="Command" Value="{Binding Stop}" />
                 </DataTrigger>
               </Style.Triggers>
             </Style>
-          </Ellipse.Style>
-        </Ellipse>
-        <ui:TextBlock Style="{StaticResource PageTitle}" Text="{Binding StateText}" views:Live.Text="{Binding StateText}" />
-      </DockPanel>
-      <!-- The same focus target starts and stops a session. Only the available action gets the accent. -->
-      <ui:Button Grid.Column="1" Margin="16,0,0,0" AutomationProperties.HelpText="{Binding Blocker, TargetNullValue=''}"
-                 ToolTip="{Binding Blocker}" ToolTipService.ShowOnDisabled="True">
-        <ui:Button.Style>
-          <Style TargetType="ui:Button" BasedOn="{StaticResource PrimaryButton}">
-            <Setter Property="Content" Value="Start" />
-            <Setter Property="Icon" Value="{ui:SymbolIcon Play24}" />
-            <Setter Property="Command" Value="{Binding Start}" />
-            <Style.Triggers>
-              <DataTrigger Binding="{Binding CanStop}" Value="True">
-                <Setter Property="Content" Value="Stop" />
-                <Setter Property="Icon" Value="{ui:SymbolIcon Stop24}" />
-                <Setter Property="Command" Value="{Binding Stop}" />
-              </DataTrigger>
-            </Style.Triggers>
-          </Style>
-        </ui:Button.Style>
-      </ui:Button>
-    </Grid>
-    <ui:TextBlock Style="{StaticResource Explanation}" Text="{Binding Reason}" views:Live.Text="{Binding Reason}"
-                  Visibility="{Binding Reason, Converter={StaticResource ShowWhenPresent}}" />
-    <ui:TextBlock Style="{StaticResource Explanation}" Text="{Binding Blocker}" views:Live.Text="{Binding Blocker}"
-                  Visibility="{Binding Blocker, Converter={StaticResource ShowWhenPresent}}" />
-    <ui:Button Style="{StaticResource Fix}" Content="Open Keyboard" Command="{Binding GoToKeyboard}"
-               Visibility="{Binding BlockedByKeyboard, Converter={StaticResource ShowWhenTrue}}" />
-    <ui:Button Style="{StaticResource Fix}" Content="Calibrate" Command="{Binding GoToCalibration}"
-               Visibility="{Binding BlockedByCalibration, Converter={StaticResource ShowWhenTrue}}" />
-    <ui:Button Style="{StaticResource Fix}" Icon="{ui:SymbolIcon Open24}" Content="Open ViGEmBus releases" Command="{Binding OpenDriverPage}"
-               Visibility="{Binding BlockedByDriver, Converter={StaticResource ShowWhenTrue}}" />
-    <ui:Button Style="{StaticResource Fix}" Content="Restart the app" Command="{Binding Restart}"
-               Visibility="{Binding RestartRequired, Converter={StaticResource ShowWhenTrue}}" />
+          </ui:Button.Style>
+        </ui:Button>
+      </Grid>
 
-    <StackPanel Visibility="{Binding Blocker, Converter={StaticResource ShowWhenAbsent}}">
-      <!-- Like the live key meters, these readings update too often for spoken notifications. -->
-      <WrapPanel Margin="0,16,0,0" DataContext="{Binding Timing}" Visibility="{Binding Converter={StaticResource ShowWhenPresent}}">
-        <StackPanel Margin="0,0,32,0">
-          <ui:TextBlock Style="{StaticResource Caption}" Text="Median keyboard read" />
-          <ui:TextBlock Style="{StaticResource Stat}" Text="{Binding Median}" />
-        </StackPanel>
-        <StackPanel Margin="0,0,32,0">
-          <ui:TextBlock Style="{StaticResource Caption}" Text="99% of reads within" />
-          <ui:TextBlock Style="{StaticResource Stat}" Text="{Binding Percentile99}" />
-        </StackPanel>
-        <StackPanel Visibility="{Binding ControllerRate, Converter={StaticResource ShowWhenPresent}}">
-          <ui:TextBlock Style="{StaticResource Caption}" Text="Controller updates" />
-          <ui:TextBlock Style="{StaticResource Stat}" Text="{Binding ControllerRate}" />
-        </StackPanel>
-      </WrapPanel>
-      <DockPanel Margin="{StaticResource AboveAction}">
-        <ui:TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,8,0" Text="Stop from anywhere" />
-        <Border Style="{StaticResource ShortcutKey}"><ui:TextBlock Style="{StaticResource Caption}" Text="Ctrl" /></Border>
-        <ui:TextBlock Style="{StaticResource Plus}" />
-        <Border Style="{StaticResource ShortcutKey}"><ui:TextBlock Style="{StaticResource Caption}" Text="Left Alt" /></Border>
-        <ui:TextBlock Style="{StaticResource Plus}" />
-        <Border Style="{StaticResource ShortcutKey}" HorizontalAlignment="Left"><ui:TextBlock Style="{StaticResource Caption}" Text="F12" /></Border>
-      </DockPanel>
+      <StackPanel Visibility="{Binding Blocker, Converter={StaticResource ShowWhenAbsent}}">
+        <!-- Like the live key meters, these readings update too often for spoken notifications. -->
+        <WrapPanel Margin="0,16,0,0" DataContext="{Binding Timing}" Visibility="{Binding Converter={StaticResource ShowWhenPresent}}">
+          <StackPanel Margin="0,0,32,0">
+            <ui:TextBlock Style="{StaticResource Caption}" Text="Median keyboard read" />
+            <ui:TextBlock Style="{StaticResource Stat}" Text="{Binding Median}" />
+          </StackPanel>
+          <StackPanel Margin="0,0,32,0">
+            <ui:TextBlock Style="{StaticResource Caption}" Text="99% of reads within" />
+            <ui:TextBlock Style="{StaticResource Stat}" Text="{Binding Percentile99}" />
+          </StackPanel>
+          <StackPanel Visibility="{Binding ControllerRate, Converter={StaticResource ShowWhenPresent}}">
+            <ui:TextBlock Style="{StaticResource Caption}" Text="Controller updates" />
+            <ui:TextBlock Style="{StaticResource Stat}" Text="{Binding ControllerRate}" />
+          </StackPanel>
+        </WrapPanel>
+        <DockPanel Margin="{StaticResource AboveAction}">
+          <ui:TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,8,0" Text="Stop from anywhere" />
+          <Border Style="{StaticResource ShortcutKey}"><ui:TextBlock Style="{StaticResource Caption}" Text="Ctrl" /></Border>
+          <ui:TextBlock Style="{StaticResource Plus}" />
+          <Border Style="{StaticResource ShortcutKey}"><ui:TextBlock Style="{StaticResource Caption}" Text="Left Alt" /></Border>
+          <ui:TextBlock Style="{StaticResource Plus}" />
+          <Border Style="{StaticResource ShortcutKey}" HorizontalAlignment="Left"><ui:TextBlock Style="{StaticResource Caption}" Text="F12" /></Border>
+        </DockPanel>
+      </StackPanel>
+
+      <ItemsControl ItemsSource="{Binding Warnings}" AutomationProperties.Name="Warnings">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <Border Style="{StaticResource Notice}">
+              <DockPanel>
+                <ui:SymbolIcon Margin="0,0,8,0" VerticalAlignment="Top" Symbol="Warning24" Filled="False"
+                               Foreground="{DynamicResource SystemFillColorCautionBrush}" FontSize="16" />
+                <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding}" views:Live.Text="{Binding}" />
+              </DockPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <ItemsControl ItemsSource="{Binding Notes}" AutomationProperties.Name="Notes">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <Border Style="{StaticResource Notice}">
+              <DockPanel>
+                <ui:SymbolIcon Margin="0,0,8,0" VerticalAlignment="Top" Symbol="Info24"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="16" />
+                <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding}" views:Live.Text="{Binding}" />
+              </DockPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
     </StackPanel>
-
-    <ItemsControl ItemsSource="{Binding Warnings}" AutomationProperties.Name="Warnings">
-      <ItemsControl.ItemTemplate>
-        <DataTemplate>
-          <DockPanel Margin="{StaticResource AboveAction}">
-            <ui:SymbolIcon Margin="0,2,8,0" VerticalAlignment="Top" Symbol="Warning24" Filled="False"
-                           Foreground="{DynamicResource SystemFillColorCautionBrush}" FontSize="16" />
-            <ui:TextBlock Style="{StaticResource Body}" Text="{Binding}" views:Live.Text="{Binding}" />
-          </DockPanel>
-        </DataTemplate>
-      </ItemsControl.ItemTemplate>
-    </ItemsControl>
-    <ItemsControl ItemsSource="{Binding Notes}" AutomationProperties.Name="Notes">
-      <ItemsControl.ItemTemplate>
-        <DataTemplate>
-          <DockPanel Margin="{StaticResource AboveAction}">
-            <ui:SymbolIcon Margin="0,2,8,0" VerticalAlignment="Top" Symbol="Info24"
-                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="16" />
-            <ui:TextBlock Style="{StaticResource Body}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding}" views:Live.Text="{Binding}" />
-          </DockPanel>
-        </DataTemplate>
-      </ItemsControl.ItemTemplate>
-    </ItemsControl>
-  </StackPanel>
+  </Border>
 </UserControl>

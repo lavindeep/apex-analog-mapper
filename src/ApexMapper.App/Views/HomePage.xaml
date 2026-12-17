@@ -33,7 +33,6 @@
           <RowDefinition Height="Auto" />
           <RowDefinition Height="Auto" />
           <RowDefinition Height="Auto" />
-          <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <StackPanel DataContext="{Binding Game}">
@@ -104,8 +103,8 @@
                         Visibility="{Binding Profile.SwitchHint, Converter={StaticResource ShowWhenPresent}}" />
         </StackPanel>
 
-        <Border Grid.Row="1" Grid.ColumnSpan="3" Height="1" Margin="0,16,0,0" Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
-        <Grid Grid.Row="2" Grid.ColumnSpan="3" Margin="0,16,0,0">
+        <Border Grid.Row="1" Grid.ColumnSpan="3" Style="{StaticResource Divider}" Margin="0,16,0,0" />
+        <Grid Grid.Row="2" Margin="0,16,0,0">
           <Grid.ColumnDefinitions>
             <ColumnDefinition />
             <ColumnDefinition Width="Auto" />
@@ -117,7 +116,7 @@
           <ui:Button Grid.Column="1" Style="{StaticResource SecondaryButton}" Content="Manage" Command="{Binding OpenKeyboard}"
                      AutomationProperties.Name="Manage keyboard" AutomationProperties.HelpText="{Binding Keyboard.Description}" />
         </Grid>
-        <Grid Grid.Row="3" Grid.ColumnSpan="3" Margin="0,16,0,0">
+        <Grid Grid.Row="2" Grid.Column="2" Margin="0,16,0,0">
           <Grid.ColumnDefinitions>
             <ColumnDefinition />
             <ColumnDefinition Width="Auto" />
@@ -131,12 +130,5 @@
         </Grid>
       </Grid>
     </Border>
-
-    <DockPanel Margin="0,12,0,0">
-      <ui:Button Style="{StaticResource SubtleButton}" Icon="{ui:SymbolIcon Settings24}" Content="Settings"
-                 Command="{Binding OpenSettings}" AutomationProperties.HelpText="{Binding Setup.Summary}" />
-      <ui:TextBlock Margin="{StaticResource BesideField}" VerticalAlignment="Center" Style="{StaticResource Caption}"
-                    Text="{Binding Setup.Summary}" views:Live.Text="{Binding Setup.Summary}" />
-    </DockPanel>
   </StackPanel>
 </UserControl>
