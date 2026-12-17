@@ -48,10 +48,13 @@ What to put in the description:
   keyboard and game you tried it with.
 - Before and after screenshots for any change to the window.
 
-CI checks each push to a pull request. If the build inputs match a successful Windows
-run, the run summary links to its package and screenshots. Otherwise CI builds, tests
-and packs the app again. I check the automated reviewer's comments before merging.
-Fix the ones that apply and explain the rest in a reply.
+CI checks each push to a pull request. If a recent Windows run passed with the same
+build inputs, the summary links to that run's portable ZIP and screenshots. Otherwise
+CI builds, tests and packs the app again. If the downloads expire, a maintainer can
+re-run CI to make a fresh build.
+
+I check the automated reviewer's comments before merging. Fix the ones that apply
+and explain the rest in a reply.
 
 What I am unlikely to merge: large rewrites, drive-by refactors, changes that widen
 the scope of the app, or anything that adds a dependency or a background service. If
