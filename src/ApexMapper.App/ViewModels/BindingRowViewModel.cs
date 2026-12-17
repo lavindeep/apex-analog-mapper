@@ -281,7 +281,7 @@ public sealed class BindingRowViewModel : ObservableObject
     /// <summary>What the preview's height shows: the output, or in Rate mode how fast the stick moves.</summary>
     public string OutputName => IsAxis && IsRateMode ? "Stick speed" : "Output";
 
-    /// <summary>Why the response would not save, shown under its sliders as they move, or null.</summary>
+    /// <summary>Why the response cannot be saved, shown in place of the curve.</summary>
     public string? DeadzoneProblem => ShapesOutput && Deadzone >= Saturation
         ? $"The dead zone has to end before {FullName}."
         : null;
