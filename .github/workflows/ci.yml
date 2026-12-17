@@ -15,48 +15,66 @@ concurrency:
 
 jobs:
   inputs:
-    runs-on: ubuntu-slim
+    runs-on: ubuntu-latest
     timeout-minutes: 2
     outputs:
       verified: ${{ steps.previous.outputs.verified }}
     steps:
       - name: Find a tested build with the same inputs
         id: previous
-        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+        shell: bash
         run: |
-          function Get-RepoData($path) {
-            Invoke-RestMethod "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/$path" -Headers @{ Authorization = "Bearer $env:GH_TOKEN" } -TimeoutSec 5
+          node --input-type=module <<'JS'
+          import { appendFileSync } from 'node:fs'
+          const env = process.env
+          async function get(path) {
+            const response = await fetch(`${env.GITHUB_API_URL}/repos/${env.GITHUB_REPOSITORY}/${path}`, {
+              headers: { Authorization: `Bearer ${env.GH_TOKEN}` },
+              signal: AbortSignal.timeout(5000)
+            })
+            if (!response.ok) throw Error(`${path}: HTTP ${response.status}`)
+            return response.json()
           }
-          function Get-Inputs($sha) {
-            $tree = Get-RepoData "git/trees/$sha"
-            if ($tree.truncated -or !$tree.tree) { throw "Incomplete Git tree for $sha" }
-            # A directory's Git ID covers everything under it. Include new root files by default.
-            $tree.tree | Where-Object path -CNotIn 'docs','README.md','CONTRIBUTING.md','SECURITY.md','AGENTS.md' |
-              Select-Object path,mode,sha | ConvertTo-Json -Compress
+          async function inputs(sha) {
+            const { tree, truncated } = await get(`git/trees/${sha}`)
+            if (truncated || !tree.length) throw Error('Incomplete Git tree')
+            // Each directory ID covers its entire subtree. Include new root files by default.
+            const docs = ['docs', 'README.md', 'CONTRIBUTING.md', 'SECURITY.md', 'AGENTS.md']
+            return JSON.stringify(tree.filter(f => !docs.includes(f.path)).map(f => [f.path, f.mode, f.sha]))
           }
           try {
-            $runs = (Get-RepoData 'actions/workflows/ci.yml/runs?status=success&per_page=20').workflow_runs
-            $files = (Get-RepoData 'actions/artifacts?per_page=60').artifacts |
-              Where-Object { !$_.expired -and $_.size_in_bytes -gt 0 }
-            foreach ($run in $runs) {
-              if ($run.head_repository.full_name -ne $env:GITHUB_REPOSITORY -or $run.id -eq $env:GITHUB_RUN_ID) { continue }
-              $names = ($files | Where-Object { $_.workflow_run.id -eq $run.id }).name
-              if ("apex-analog-mapper-ci-$($run.run_number)" -notin $names -or "window-screenshots-$($run.run_number)" -notin $names) { continue }
-              # A PR run's head_sha is the branch tip. The build tested GitHub's merge commit.
-              $steps = (Get-RepoData "actions/runs/$($run.id)/jobs").jobs.steps
-              $upload = $steps | Where-Object { $_.conclusion -eq 'success' -and $_.name -like 'Upload package for *' }
-              if ($upload.name -notmatch '^Upload package for ([0-9a-f]{40})$') { break }
-              if ((Get-Inputs $Matches[1]) -ceq (Get-Inputs $env:GITHUB_SHA)) {
-                "Same build inputs as [CI run $($run.run_number)]($($run.html_url)). Download the tested package and screenshots there." >> $env:GITHUB_STEP_SUMMARY
-                "verified=true" >> $env:GITHUB_OUTPUT
+            const [{ workflow_runs }, { artifacts }, current] = await Promise.all([
+              get('actions/workflows/ci.yml/runs?status=success&per_page=20&exclude_pull_requests=true'),
+              get('actions/artifacts?per_page=60'), inputs(env.GITHUB_SHA)
+            ])
+            for (const run of workflow_runs) {
+              if (run.conclusion !== 'success' || !['push', 'pull_request'].includes(run.event)) continue
+              if (run.head_repository?.full_name !== env.GITHUB_REPOSITORY || run.id === Number(env.GITHUB_RUN_ID)) continue
+              const files = artifacts.filter(a => a.workflow_run?.id === run.id && !a.expired && a.size_in_bytes > 0)
+              const has = prefix => files.some(a => a.name === prefix + run.run_number)
+              if (!has('window-screenshots-') || !has('apex-analog-mapper-ci-')) continue
+              // PR runs report the head SHA, but Windows tested the merge commit.
+              let sha = run.head_sha
+              if (run.event === 'pull_request') {
+                const { jobs } = await get(`actions/runs/${run.id}/jobs`)
+                const steps = jobs.find(j => j.name === 'build' && j.conclusion === 'success')?.steps
+                const upload = steps?.find(s => s.conclusion === 'success' && s.name.startsWith('Upload package for '))
+                sha = upload?.name.slice('Upload package for '.length)
+              }
+              if (/^[0-9a-f]{40}$/.test(sha) && current === await inputs(sha)) {
+                const message = `Build inputs match [CI run ${run.run_number}](${run.html_url}). Download the tested package and screenshots there.`
+                console.log(message)
+                appendFileSync(env.GITHUB_STEP_SUMMARY, message + '\n')
+                appendFileSync(env.GITHUB_OUTPUT, 'verified=true\n')
               }
               break
             }
-          } catch {
-            Write-Warning "Could not verify a previous run. Building on Windows. $_"
+          } catch (error) {
+            console.warn('Running Windows CI because the previous build could not be verified.', error.message)
           }
+          JS
 
   build:
     needs: inputs
