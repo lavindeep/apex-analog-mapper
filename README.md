@@ -68,10 +68,10 @@ checks its signature every time it loads.
    remembers the game by its executable, so a restarted game keeps working.
 3. **Calibrate.** Every key the profile reads for depth needs calibrating once. For
    W, A, S and D in the Forza profile:
-   1. Press **Calibrate** on Home. Each key has a row with a bar showing its sensor
-      reading, and opening a key shows its two steps. On a keyboard the app hasn't been
-      tested with, a key first asks for **Find sensor**: keep your hands off the
-      keyboard, then hold that key all the way down when it asks.
+   1. Press **Calibrate** on Home. Select a key to see its live sensor reading and
+      both steps. The marks show its released and fully pressed readings.
+      On an untested keyboard, press **Find sensor** first. Take your hands off the
+      keyboard, then hold the key all the way down when the app asks.
    2. With the key up and your hands off the keyboard, press **Set released**.
    3. Hold the key all the way down and press **Set fully pressed** with the mouse.
       Keep holding until the key says it saved.
@@ -129,7 +129,7 @@ output a fifth of the way into the press and three quarters at halfway. A profil
 that still has the bindings 0.5.0-alpha shipped moves to Default the first time this
 version loads it, and the old file stays beside it as `.bak`. A profile you edited keeps
 the curves it has, and a binding on one of the old curves shows Custom. If the wheel
-stays still for the first third of the press in one of those, open the steering binding
+stays still for the first third of the press in one of those, select the steering binding
 on the Profile page and choose Default under Preset. Default also puts back the ramps and
 the stick settings. Do the same for the throttle and brake bindings, then press Save.
 
