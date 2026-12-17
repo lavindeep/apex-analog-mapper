@@ -102,6 +102,24 @@ public sealed class ProfileViewModelTests : IDisposable
     }
 
     [Fact]
+    public void The_editor_keeps_a_selection_after_removing_and_discarding_a_binding()
+    {
+        var profile = Create();
+        profile.IsOpen = true;
+        Assert.Same(profile.Rows[0], profile.SelectedRow);
+
+        var w = RowOf(profile, DefaultProfiles.Key.W);
+        var next = profile.Rows[profile.Rows.IndexOf(w) + 1];
+        profile.SelectedRow = w;
+        profile.Remove.Execute(null);
+        Assert.Same(next, profile.SelectedRow);
+
+        profile.Discard.Execute(null);
+        Assert.Equal(next.Target, profile.SelectedRow!.Target);
+        Assert.Contains(profile.SelectedRow, profile.Rows);
+    }
+
+    [Fact]
     public void Capture_refuses_a_key_another_binding_uses_and_keys_the_hook_reports_differently()
     {
         var profile = Create();

@@ -113,6 +113,7 @@ public sealed class CalibrationViewModelTests : IDisposable
         Assert.Equal(w.Stored, _h.Workspace.Calibration!.Keys[DefaultProfiles.Key.W]);
         Assert.Equal("1 of 4 analog keys in this profile calibrated", calibration.Summary);
         Assert.False(w.ShowsSteps);
+        Assert.Same(w, calibration.SelectedRow);
 
         w.IsExpanded = false;
         w.IsExpanded = true;
@@ -314,7 +315,7 @@ public sealed class CalibrationViewModelTests : IDisposable
         var calibration = Open();
         Assert.Equal(["S"], calibration.Rows.Where(r => r.IsExpanded).Select(r => r.Name));
 
-        W(calibration).IsExpanded = true;
+        calibration.SelectedRow = W(calibration);
         Assert.Equal(["W"], calibration.Rows.Where(r => r.IsExpanded).Select(r => r.Name));
         Assert.StartsWith("Calibrate each key with its two steps.", calibration.KeysNote);
     }
