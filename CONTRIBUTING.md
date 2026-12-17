@@ -48,9 +48,10 @@ What to put in the description:
   keyboard and game you tried it with.
 - Before and after screenshots for any change to the window.
 
-CI runs on every push and an automated reviewer leaves comments. Read its findings and
-either fix them or reply with why they do not apply; both are fine. I verify every
-finding myself before merging.
+CI checks each push to a pull request. If the build inputs match a successful Windows
+run, the run summary links to its package and screenshots. Otherwise CI builds, tests
+and packs the app again. I check the automated reviewer's comments before merging.
+Fix the ones that apply and explain the rest in a reply.
 
 What I am unlikely to merge: large rewrites, drive-by refactors, changes that widen
 the scope of the app, or anything that adds a dependency or a background service. If
