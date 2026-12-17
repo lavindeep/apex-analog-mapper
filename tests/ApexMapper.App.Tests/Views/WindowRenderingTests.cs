@@ -33,7 +33,7 @@ public sealed class WindowRenderingTests
 {
     private const double Scale = 1.5;
 
-    /// <summary>Long enough for WPF-UI's expand and open animations to finish, which only images need.</summary>
+    /// <summary>Long enough for the page and control animations to finish, which only images need.</summary>
     private const int AnimationsMs = 800;
 
     /// <summary>Long enough for layout and every binding to resolve.</summary>
@@ -495,6 +495,8 @@ public sealed class WindowRenderingTests
         {
             PresentationTraceSources.DataBindingSource.Listeners.Remove(errors);
             app.Shutdown();
+            // Finish WPF cleanup before the STA thread exits.
+            app.Dispatcher.InvokeShutdown();
         }
         return errors.Messages;
     }
@@ -574,14 +576,23 @@ public sealed class WindowRenderingTests
         // A button with no text of its own has a name for a screen reader.
         Assert.All(Descendants<Button>(window).Where(button => button.IsVisible && button.Content is not string), button =>
             Assert.False(string.IsNullOrEmpty(AutomationProperties.GetName(button)), $"{where}: a button has no name"));
-        // An expandable row takes focus on its toggle, which says the row's name.
-        Assert.All(Descendants<CardExpander>(window).Where(row => row.IsVisible), row =>
-            Assert.Equal(AutomationProperties.GetName(row), AutomationProperties.GetName((UIElement)row.Template.FindName("ExpanderToggleButton", row))));
+        // A screen reader should hear the key and its state or target when the user moves through the list.
+        Assert.All(Descendants<System.Windows.Controls.ListBoxItem>(window).Where(item => item.IsVisible), item =>
+        {
+            if (item.DataContext is BindingRowViewModel binding)
+            {
+                Assert.Equal(binding.Summary, AutomationProperties.GetName(item));
+            }
+            if (item.DataContext is CalibrationRowViewModel key)
+            {
+                Assert.Equal(key.Summary, AutomationProperties.GetName(item));
+            }
+        });
         Assert.All(Descendants<TitleBarButton>(window).Where(button => button.IsVisible), button =>
             Assert.Equal(button.ButtonType.ToString(), AutomationProperties.GetName(button)));
     }
 
-    /// <summary>Runs the dispatcher for a while: layout, bindings, Loaded handlers, and the expand and open animations.</summary>
+    /// <summary>Runs the dispatcher for a while: layout, bindings, Loaded handlers, and the page and control animations.</summary>
     private static void Settle(int ms)
     {
         var frame = new DispatcherFrame();
