@@ -212,7 +212,7 @@ public sealed class MappingSessionTests : IDisposable
         Eventually(() => _session.Status().GameRunning, "the session to find the game", MappingSession.GameSearchMs * 3);
         Assert.Single(_games);
         _gameRunning = false;
-        Game.Exit();
+        await Game.ExitAsync();
         Eventually(() => _session.State == SessionState.Idle, "the game's exit to stop the session", 5000);
         Assert.Equal(EndReason.GameExited, _session.LastEnd!.Reason);
     }
@@ -222,10 +222,9 @@ public sealed class MappingSessionTests : IDisposable
     {
         await StartRunning();
 
-        Game.Exit();
+        await Game.ExitAsync();
 
         Eventually(() => _games.Count == 2 && _session.Status().GameRunning, "the relaunched game to be found", 5000);
-        Thread.Sleep(500);
         Assert.Equal(SessionState.Running, _session.State);
         Assert.True(_games[0].Disposed);
     }
@@ -518,7 +517,7 @@ public sealed class MappingSessionTests : IDisposable
                 break;
             case EndReason.GameExited:
                 _gameRunning = false;
-                Game.Exit();
+                await Game.ExitAsync();
                 break;
             case EndReason.ControllerDisconnected:
                 _driver.Gone = true;
@@ -876,11 +875,12 @@ public sealed class MappingSessionTests : IDisposable
         await _session.StopAsync(EndReason.UserStop);
         await StartRunning();
 
-        earlier.Exit();
+        await earlier.ExitAsync();
 
         // Anything the stale exit posted runs before this start, which the running session refuses.
         Assert.Equal(EndReason.StartFailed, (await _session.StartAsync(Request()))?.Reason);
-        Thread.Sleep(2 * MappingSession.GameSearchMs);
+        Assert.True(_session.Status().GameRunning);
+        Assert.False(Game.Disposed);
         Assert.Equal(SessionState.Running, _session.State);
     }
 

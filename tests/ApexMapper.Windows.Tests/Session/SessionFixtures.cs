@@ -171,7 +171,7 @@ internal sealed class FakeGame : IGameProcess
 
     public void OnExit(Action exited) => _exited = exited;
 
-    public void Exit() => ThreadPool.QueueUserWorkItem(_ => _exited?.Invoke());
+    public Task ExitAsync() => Task.Run(() => _exited?.Invoke());
 
     public void Dispose() => Disposed = true;
 }
