@@ -33,7 +33,7 @@
   <Thickness x:Key="AboveAction">0,12,0,0</Thickness>
   <Thickness x:Key="PanelPadding">16</Thickness>
   <Thickness x:Key="AboveSection">0,24,0,12</Thickness>
-  <sys:Double x:Key="PageWidth">880</sys:Double>
+  <sys:Double x:Key="PageWidth">1064</sys:Double>
   <sys:Double x:Key="ControlHeight">36</sys:Double>
   <CornerRadius x:Key="ControlCornerRadius">4</CornerRadius>
   <CornerRadius x:Key="PanelRadius">8</CornerRadius>
@@ -147,11 +147,16 @@
     <Setter Property="Padding" Value="12,0" />
   </Style>
 
+  <Style x:Key="NavigationButton" TargetType="ui:Button" BasedOn="{StaticResource SubtleButton}">
+    <Setter Property="Width" Value="{StaticResource ControlHeight}" />
+    <Setter Property="Padding" Value="0" />
+  </Style>
+
   <!-- A picker locked while mapping still shows what is chosen, so its value is secondary text rather than greyed out.
        A style trigger, since it outranks the template's own. Based on WPF-UI's style by name, since this style takes the type as its key. -->
   <Style TargetType="ComboBox" BasedOn="{StaticResource DefaultComboBoxStyle}">
     <Setter Property="Height" Value="{StaticResource ControlHeight}" />
-    <Setter Property="MaxWidth" Value="400" />
+    <Setter Property="MaxWidth" Value="432" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Style.Triggers>
       <Trigger Property="IsEnabled" Value="False">

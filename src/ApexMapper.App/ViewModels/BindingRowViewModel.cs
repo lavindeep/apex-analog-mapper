@@ -40,8 +40,8 @@ public sealed class BindingRowViewModel : ObservableObject
 
     public static readonly IReadOnlyList<Option<ConflictRule>> Conflicts =
     [
-        new(ConflictRule.LastInputWins, "The key pressed last wins"),
-        new(ConflictRule.Neutral, "The stick centres"),
+        new(ConflictRule.LastInputWins, "Last key wins"),
+        new(ConflictRule.Neutral, "Centre the stick"),
     ];
 
     private readonly Func<ScanCode, string> _keyName;
@@ -224,9 +224,9 @@ public sealed class BindingRowViewModel : ObservableObject
     /// <summary>The settings show only for a Custom preset.</summary>
     public bool IsCustom => _custom;
 
-    public string PresetText => _custom ? "Choose Default to reset this binding's response."
-        : IsAxis ? "The stick follows key depth with no dead zone or delay. If you hold both keys, the last one wins."
-        : "The trigger responds early in the press with no dead zone or delay.";
+    public string PresetText => _custom ? "Choose Default to reset the response."
+        : IsAxis ? "The stick follows key depth without delay or dead zone.\nHold both keys and the last key wins."
+        : "The trigger responds early, without delay or dead zone.";
 
     /// <summary>1 is linear; above 1 is gentle at the start of travel, below 1 eager.</summary>
     public double Exponent
@@ -274,11 +274,11 @@ public sealed class BindingRowViewModel : ObservableObject
 
     /// <summary>Why the response cannot be saved, shown in place of the curve.</summary>
     public string? DeadzoneProblem => ShapesOutput && Deadzone >= Saturation
-        ? $"The dead zone has to end before {FullName}."
+        ? $"End the dead zone before {FullName}."
         : null;
 
     /// <summary>What the preview shows in place of a curve it cannot draw, or null.</summary>
-    public string? EmptyGraphText => DeadzoneProblem is null ? null : $"No curve until the dead zone ends before {FullName}";
+    public string? EmptyGraphText => DeadzoneProblem is null ? null : $"Lower the dead zone or raise {FullName} to restore the curve.";
 
     private string FullName => IsAxis && IsRateMode ? "full speed" : "full output";
 
@@ -295,11 +295,11 @@ public sealed class BindingRowViewModel : ObservableObject
     };
 
     public string ModeText => IsRateMode
-        ? "How far the key is pressed sets how fast the stick moves. Released keys bring it back to centre."
-        : "How far the key is pressed sets how far the stick leans.";
+        ? "Press deeper to move faster. Release to centre the stick."
+        : "Press deeper to tilt the stick further.";
 
     /// <summary>The graph's screen-reader name.</summary>
-    public string GraphName => $"The {OutputName.ToLowerInvariant()} for how far the key is pressed";
+    public string GraphName => $"{OutputName} by key depth";
 
     /// <summary>The saturation slider's label: where the output, or the stick's speed, is full.</summary>
     public string SaturationName => IsAxis && IsRateMode ? "Full speed at" : "Full output at";

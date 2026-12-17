@@ -137,11 +137,11 @@ public sealed class ProfileViewModel : ObservableObject
     /// <summary>Why the profile list is locked, or null.</summary>
     public string? SwitchHint => SwitchBlocker is { } blocker ? $"{blocker} to switch profiles" : null;
 
-    public string NewHint => SwitchBlocker is { } blocker ? $"{blocker} to start a new profile" : "Start a new profile from the default keys";
+    public string NewHint => SwitchBlocker is { } blocker ? $"{blocker} to create a profile" : "Create a profile with default bindings";
 
-    public string ResetHint => _dirty ? "Save or discard your changes to reset the bindings"
-        : _capture is not null ? "Finish or cancel the key press to reset the bindings"
-        : "Replace every binding with the default ones";
+    public string ResetHint => _dirty ? "Save or discard your changes to reset bindings"
+        : _capture is not null ? "Finish or cancel the key press to reset bindings"
+        : "Restore all default bindings";
 
     public string DeleteHint => _dirty ? "Save or discard your changes to delete the profile"
         : _capture is not null ? "Finish or cancel the key press to delete the profile"
@@ -155,7 +155,7 @@ public sealed class ProfileViewModel : ObservableObject
 
     /// <summary>Warn before saving a profile that differs from the one in use.</summary>
     public string? ToolbarHint => _dirty && _workspace.RunningProfileText is { } running && ProfileJson.Serialize(BuildProfile()) != running
-        ? "Saving stops mapping. Press Start on Home to resume. To switch profiles, stop and save or discard."
+        ? "Saving stops mapping. Press Start on Home to resume."
         : SwitchHint;
 
     public string? Problem => _selected?.Problem;
@@ -246,7 +246,7 @@ public sealed class ProfileViewModel : ObservableObject
         private set => Set(ref _curve, value);
     }
 
-    public readonly record struct Reading(string Key, float Depth, float Output);
+    public readonly record struct Reading(float Depth, float Output);
 
     public Reading? Preview
     {
@@ -348,7 +348,7 @@ public sealed class ProfileViewModel : ObservableObject
         else if (capture.Axis && capture.First is null)
         {
             _capture = capture with { First = key.Code };
-            Prompt = $"Now press the key for {BindingRowViewModel.DirectionsOf(NextAxisTarget()!.Value).Positive}. Esc cancels.";
+            Prompt = $"Press the key for {BindingRowViewModel.DirectionsOf(NextAxisTarget()!.Value).Positive}. Esc cancels.";
         }
         else
         {
@@ -367,11 +367,11 @@ public sealed class ProfileViewModel : ObservableObject
         {
             Preview = null;
             PreviewText = null;
-            PreviewNote = _workspace.Board is not { } board ? "Plug in your Apex Pro and choose it on the Keyboard page to see where the key is on the curve."
-                : board.Firmware.Version is null ? "The keyboard's firmware could not be read, so its sensors are not read either. Unplug the keyboard and plug it back in to try again."
-                : board.Unsupported ? "The app cannot read this keyboard's sensors, so the curve shows no key."
-                : !board.CanReadSensors ? "Try this keyboard on the Keyboard page first to see where the key is on the curve."
-                : _services.Sensor.Problem ?? "Waiting for the keyboard's readings.";
+            PreviewNote = _workspace.Board is not { } board ? "Connect and select your Apex Pro for live readings."
+                : board.Firmware.Version is null ? "Firmware unreadable. Reconnect the keyboard for live readings."
+                : board.Unsupported ? "This model doesn't support live readings."
+                : !board.CanReadSensors ? "Run the sensor check under Keyboard for live readings."
+                : _services.Sensor.Problem ?? "Waiting for sensor readings.";
             return;
         }
         // The marker follows the deepest calibrated key; the others are named in the note.
@@ -401,10 +401,10 @@ public sealed class ProfileViewModel : ObservableObject
         }
         string[] notes =
         [
-            .. uncalibrated.Count == 0 ? [] : new[] { $"Calibrate {string.Join(" and ", uncalibrated)} to see {(uncalibrated.Count > 1 ? "their" : "its")} depth here{(deepest is null ? "" : " too")}." },
-            .. noSensor.Count == 0 ? [] : new[] { noSensor.Count > 1 ? $"{string.Join(" and ", noSensor)} have no sensors, so they are on or off." : $"{noSensor[0]} has no sensor, so it is on or off." },
+            .. uncalibrated.Count == 0 ? [] : new[] { $"Calibrate {string.Join(" and ", uncalibrated)} to see key depth." },
+            .. noSensor.Count == 0 ? [] : new[] { noSensor.Count > 1 ? $"{string.Join(" and ", noSensor)} have no sensors. Both work as on/off keys." : $"{noSensor[0]} has no sensor. It works as an on/off key." },
         ];
-        PreviewNote = notes.Length == 0 ? null : string.Join(" ", notes);
+        PreviewNote = notes.Length == 0 ? null : string.Join("\n", notes);
         if (deepest is not { } shown)
         {
             Preview = null;
@@ -413,13 +413,13 @@ public sealed class ProfileViewModel : ObservableObject
         }
         var name = _services.KeyName(shown.Key);
         var output = row.CurrentResponse.Map(shown.Depth);
-        Preview = new Reading(name, shown.Depth, output);
+        Preview = new Reading(shown.Depth, output);
         PreviewText = $"{name}: {shown.Depth:P0} pressed, {row.OutputName.ToLowerInvariant()} {output:P0}.";
     }
 
     private bool PreviewWanted => _isOpen && _selectedRow is { ShapesOutput: true, IsCustom: true } && !_workspace.SessionActive;
 
-    private const string MappingNote = "Stop mapping to see where the key is on the curve.";
+    private const string MappingNote = "Stop mapping for live readings.";
 
     /// <summary>Reads the keyboard only while the preview shows. While it runs, <see cref="Tick"/> keeps the note, so an edit does not blank it.</summary>
     private void WantSensor()
@@ -510,7 +510,7 @@ public sealed class ProfileViewModel : ObservableObject
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
         {
-            Message = "The profile could not be saved: " + e.Message;
+            Message = "Couldn't save this profile. " + e.Message;
             return;
         }
         _services.Log($"Profile \"{profile.Id}\" saved.");
@@ -521,7 +521,7 @@ public sealed class ProfileViewModel : ObservableObject
     internal async Task DeleteAsync()
     {
         var item = _selected!;
-        if (!await _services.Dialogs.ConfirmAsync("Delete profile", $"Delete the profile \"{item.Name}\"? This cannot be undone.{StopsMapping()}", "Delete"))
+        if (!await _services.Dialogs.ConfirmAsync("Delete profile", $"Delete \"{item.Name}\"? This is permanent.{StopsMapping()}", "Delete"))
         {
             return;
         }
@@ -532,7 +532,7 @@ public sealed class ProfileViewModel : ObservableObject
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            Message = "The profile could not be deleted: " + e.Message;
+            Message = "Couldn't delete this profile. " + e.Message;
             return;
         }
         _services.Log($"Profile \"{item.Id}\" deleted.");
@@ -543,9 +543,8 @@ public sealed class ProfileViewModel : ObservableObject
     {
         var item = _selected!;
         var forza = DefaultProfiles.Forza().Name;
-        var renamed = item.Id == DefaultProfiles.ForzaId && item.Name != forza ? $" Its name goes back to {forza}." : "";
-        if (!await _services.Dialogs.ConfirmAsync("Reset bindings", $"Replace every binding of \"{item.Name}\" with the default ones? Its keys, " +
-            $"controller inputs and Custom settings go back to the defaults, and the profile is saved at once.{renamed}{StopsMapping()}", "Reset"))
+        var renamed = item.Id == DefaultProfiles.ForzaId && item.Name != forza ? $"\nThis restores the name {forza}." : "";
+        if (!await _services.Dialogs.ConfirmAsync("Reset bindings", $"Reset keys, controller inputs and Custom settings in \"{item.Name}\"?\nThis saves the defaults immediately.{renamed}{StopsMapping()}", "Reset"))
         {
             return;
         }
@@ -556,7 +555,7 @@ public sealed class ProfileViewModel : ObservableObject
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            Message = "The profile could not be reset: " + e.Message;
+            Message = "Couldn't reset this profile. " + e.Message;
             return;
         }
         _services.Log($"Profile \"{item.Id}\" reset.");
@@ -597,7 +596,7 @@ public sealed class ProfileViewModel : ObservableObject
         }
         if (Rows.GroupBy(r => r.Target).FirstOrDefault(g => g.Count() > 1) is { } shared)
         {
-            return $"{BindingRowViewModel.NameOf(shared.Key)} is used by {Wording.List([.. shared.Select(r => $"\"{r.KeysText}\"")])}. Choose another for one of them.";
+            return $"{BindingRowViewModel.NameOf(shared.Key)} is bound to {Wording.List([.. shared.Select(r => $"\"{r.KeysText}\"")])}. Change one binding.";
         }
         if (Rows.FirstOrDefault(r => r.DeadzoneProblem is not null) is { } row)
         {
@@ -628,7 +627,7 @@ public sealed class ProfileViewModel : ObservableObject
         }
         if (!key.IsBindable)
         {
-            return $"{name} cannot be mapped: the app cannot block it reliably." + again;
+            return $"{name} cannot be mapped. Key blocking is unreliable." + again;
         }
         var otherDirection = capture.Row is { IsAxis: true } axis ? (capture.Negative ? axis.Key : axis.NegativeKey) : capture.First;
         if (otherDirection == key)
@@ -657,7 +656,7 @@ public sealed class ProfileViewModel : ObservableObject
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            Message = "The profile could not be created: " + e.Message;
+            Message = "Couldn't create this profile. " + e.Message;
             return;
         }
         Reload(profile.Id);
@@ -691,9 +690,9 @@ public sealed class ProfileViewModel : ObservableObject
     }
 
     /// <summary>The add buttons' hints, which say why one is off.</summary>
-    public string AddKeyHint => NextKeyTarget() is null ? "Every button and trigger has a binding. Open one to change its key." : "Bind a key to a button or trigger";
+    public string AddKeyHint => NextKeyTarget() is null ? "All buttons and triggers are bound. Select one to reassign it." : "Bind a key to a button or trigger";
 
-    public string AddAxisHint => NextAxisTarget() is null ? "Every stick direction has a binding. Open one to change its keys." : "Bind two keys to the two directions of a stick";
+    public string AddAxisHint => NextAxisTarget() is null ? "All stick directions are bound. Select one to reassign it." : "Bind two keys to opposite stick directions";
 
     private BindingRowViewModel NewAxisRow(ScanCode negative, ScanCode positive)
     {
@@ -715,7 +714,7 @@ public sealed class ProfileViewModel : ObservableObject
             row.IsCapturing = true;
         }
         Message = null;
-        Prompt = (capture is { Row: null, Axis: true } ? $"New binding: {BindingRowViewModel.NameOf(NextAxisTarget()!.Value)}. " : "") + Ask(capture) + " Esc cancels.";
+        Prompt = (capture is { Row: null, Axis: true } ? $"{BindingRowViewModel.NameOf(NextAxisTarget()!.Value)}. " : "") + Ask(capture) + " Esc cancels.";
         Raise(nameof(IsCapturing));
         Raise(nameof(IsAdding));
         RefreshCommands();

@@ -35,39 +35,33 @@ public sealed class KeyboardViewModel : ObservableObject
 {
     public const int CheckTimeoutMs = 10_000;
 
-    public const string ConsentText =
-        "To read how far each key is pressed, the app sends this keyboard the request that works on the original " +
-        "Apex Pro TKL. No one has checked how this model handles it. It will most likely answer the same way. If the " +
-        "keyboard acts oddly afterwards, unplug it and plug it back in. The keyboard's answers stay in the app's " +
-        "memory. They go into a file only if you export a capture, and the app never sends them anywhere.";
-
-    /// <summary>Every field a capture file holds, in plain words, shown before anyone presses Export.</summary>
+    /// <summary>Every field a capture can hold, shown before export.</summary>
     public static readonly IReadOnlyList<string> CaptureHolds =
     [
-        "The app's version, the file's format version, and when you saved the file.",
-        "The keyboard's model and product ID, and its firmware version or why it could not be read.",
-        "The ID Windows gave this keyboard, and the size of its reports.",
-        "The keyboard's answer to the firmware request, if it sent one.",
-        "From your last check on this keyboard, if it got that far:",
+        "App version, file format version and time saved",
+        "Keyboard model, product ID, Windows container ID and report sizes",
+        "Firmware version or the reason it was unreadable",
+        "Firmware reply, if the keyboard sent one",
     ];
 
-    /// <summary>What a capture holds from the last check, listed under the last line of <see cref="CaptureHolds"/>.</summary>
     public static readonly IReadOnlyList<string> CheckHolds =
     [
-        "A reading of every sensor with your hands off.",
-        "A reading of every sensor while you held a key.",
-        "A sensor reply the app couldn't read, if there was one.",
+        "Every sensor at rest",
+        "Every sensor with one key held",
+        "Any unreadable sensor reply",
     ];
 
-    public const string CaptureLimits =
-        "A capture holds no record of your typing, your profiles or anything else from this PC. Each reading is a " +
-        "single moment, so it shows which keys were down right then. The app writes the file only where you choose " +
-        "and never uploads it. Anyone can read a file you attach to a GitHub issue.";
+    public static readonly IReadOnlyList<string> CaptureLimits =
+    [
+        "Each reading shows which keys were down at that moment.",
+        "No typing history, profiles or other data from your PC.",
+        "The file stays where you save it. Apex Analog Mapper never uploads it.",
+        "Anyone can read files you attach to a GitHub issue.",
+    ];
 
     public const string UnsupportedText =
-        "The app cannot read how far keys are pressed on this model, so mapping can't use it. Its firmware has no " +
-        "request for it that anyone has found, so the app never sends one. If you find a request that works, report " +
-        "it with the button below.";
+        "Mapping needs key depth. No known request reads it on this model.\n" +
+        "No sensor request is sent. Report a working request if you find one.";
 
     /// <summary>The guide's steps for adding a model the app does not know, which never shows in the list.</summary>
     public const string AddGuide = "https://github.com/lavindeep/apex-analog-mapper/blob/main/docs/adding-a-keyboard.md#add-a-model-the-app-doesnt-know";
@@ -171,30 +165,28 @@ public sealed class KeyboardViewModel : ObservableObject
     public string Description => _selected is not { } board ? Summary
         : $"{board.Name} · {(!IsUnverified ? board.Detail
             : CheckPassed ? "Sensor check passed"
-            : NeedsConsent ? "Not tested yet: try it"
+            : NeedsConsent ? "Not tested yet · Review risk"
             : board.Detail)}";
 
     /// <summary>What to do while no board is chosen, or null.</summary>
     public string? Missing => _selected is not null ? null
-        : _boards.Count == 0 ? "Plug in your Apex Pro. It shows up here as soon as Windows finds it."
-        : _remembered is not null ? "The keyboard chosen last time is not plugged in. Choose one of these."
-        : "More than one keyboard is plugged in. Choose the one to use.";
+        : _boards.Count == 0 ? "Plug in your Apex Pro."
+        : _remembered is not null ? "Last keyboard disconnected. Choose another."
+        : "Choose one of the connected keyboards.";
 
     /// <summary>The Firmware row's line, or null while no board is chosen.</summary>
     public string? FirmwareText => _reading ? "Reading..."
         : _workspace.Board is not { } board ? null
         : board.Firmware.Version is { } version ? (board is { Verified: true, FirmwareVerified: false } ? $"{version} · Not tested yet" : version)
-        : !board.Info.HasVendorInterface ? "Could not be read, because Windows did not show the app the keyboard's sensor interface. " +
-            "Unplug the keyboard and plug it back in to try again."
-        : "Could not be read. Unplug the keyboard and plug it back in to try again.";
+        : !board.Info.HasVendorInterface ? "Windows couldn't find the sensor interface. Reconnect the keyboard."
+        : "Couldn't read the firmware. Reconnect the keyboard.";
 
     /// <summary>
     /// The firmware is not one the app was tested on (H7). It warns and never refuses.
     /// An untested model says so in its own banner, so this stays quiet for one.
     /// </summary>
     public string? FirmwareWarning => _workspace.Board is { Verified: true, Firmware.Version: { } version, FirmwareVerified: false }
-        ? $"The app has not been tested with firmware {version}. It will most likely work. If the keyboard's replies look wrong, " +
-          "the analog keys work as plain on/off keys, and the status on Home says why."
+        ? $"Firmware {version} is untested but likely to work.\nInvalid readings switch analog keys to on/off. Check Home for details."
         : null;
 
     /// <summary>The board is a model the app has not been verified on but may work; the banner stays for as long as it is chosen (H6).</summary>
@@ -207,15 +199,14 @@ public sealed class KeyboardViewModel : ObservableObject
     public bool HasConsented => _workspace.Board is { Verified: false, Unsupported: false, Consented: true };
 
     /// <summary>Step 2's instructions, naming W as the keyboard layout prints it, as the check's own prompt does.</summary>
-    public string CheckHowTo => $"Keep your hands off the keyboard while the check starts. When it asks, hold {_services.KeyName(DefaultProfiles.Key.W)} all the way down.";
+    public string CheckHowTo => $"Release all keys. When prompted, hold {_services.KeyName(DefaultProfiles.Key.W)} all the way down.";
 
     /// <summary>Step 3's line while no finished check collected readings on this board and firmware, or null.</summary>
     public string? ExportNote => _workspace.Board is not { } board || IsChecking
         || (_restCapture is not null && _capturedFrom == (board.Info, board.Firmware.Version)) ? null
-        : "No check has collected readings on this keyboard yet, so a capture holds no sensor readings" +
-          (_rejectedCapture is not null && _workspace.Board is not null && ResultsHere ? ", only the reply the app couldn't read." : ".") +
+        : (_rejectedCapture is not null && ResultsHere ? "No sensor readings. The file includes the unreadable reply." : "No sensor readings to export.") +
           (CheckBlocked is not null || (_checkResult == SensorCheckResult.Failed && ResultsHere) ? ""
-            : NeedsConsent ? " Run steps 1 and 2 first if you can." : " Run step 2 first if you can.");
+            : NeedsConsent ? " Complete steps 1 and 2 to include them." : " Complete step 2 to include them.");
 
     /// <summary>W's sensor moved, so calibration is the next step.</summary>
     public bool CalibrateNext => CheckPassed && _movedW;
@@ -227,10 +218,8 @@ public sealed class KeyboardViewModel : ObservableObject
     /// null. Another sensor than W's asks for a retry first.
     /// </summary>
     public string? NextStep => !CheckPassed ? (_checkResult == SensorCheckResult.Failed && _workspace.Board is not null && ResultsHere ? _retry : null)
-        : _movedW ? "To drive with this keyboard, calibrate each key. Calibration finds each key's sensor first. " +
-            "To help this model join the tested list, share a capture in step 3."
-        : $"Run the check again holding only {_services.KeyName(DefaultProfiles.Key.W)} to be sure. If the same sensor moves again, " +
-          $"{_services.KeyName(DefaultProfiles.Key.W)} may use a different sensor on your keyboard. Either way, Calibration finds each key's sensor, so you can calibrate to drive.";
+        : _movedW ? "Calibrate each key before driving."
+        : $"Check again with only {_services.KeyName(DefaultProfiles.Key.W)} held. Your keyboard may use a different sensor.\nCalibration finds each key's sensor either way.";
 
     // The last passed check moved the sensor the app maps to W.
     private bool _movedW;
@@ -239,13 +228,13 @@ public sealed class KeyboardViewModel : ObservableObject
     private string? _retry;
 
     /// <summary>Step 1's name for screen readers, with its state.</summary>
-    public string Step1Name => HasConsented ? "Step 1 of 3, done: let the app read the sensors" : "Step 1 of 3: let the app read the sensors";
+    public string Step1Name => HasConsented ? "Step 1 of 3, done: allow sensor reads" : "Step 1 of 3: allow sensor reads";
 
     /// <summary>Step 2's name for screen readers, with its state.</summary>
     public string Step2Name => CalibrateNext ? "Step 2 of 3, done: check the sensors" : "Step 2 of 3: check the sensors";
 
     /// <summary>Step 1's line once it is done, or null.</summary>
-    public string? ConsentNote => HasConsented ? "Allowed. The app can read this keyboard's sensors when it needs them." : null;
+    public string? ConsentNote => HasConsented ? "Sensor access allowed for this keyboard." : null;
 
     /// <summary>The note for an unsupported model, or null.</summary>
     public string? UnsupportedNote => IsUnsupported ? UnsupportedText : null;
@@ -257,9 +246,8 @@ public sealed class KeyboardViewModel : ObservableObject
 
     /// <summary>Why steps 1 and 2 cannot run for this untested board, or null when they can.</summary>
     public string? CheckBlocked => _workspace.Board is not { Verified: false, Unsupported: false } board ? null
-        : _workspace.SessionActive ? "Stop mapping to run steps 1 and 2. Step 3 can still share what the app read."
-        : board.Firmware.Version is null ? "The app could not read this keyboard's firmware, so steps 1 and 2 wait until it can. " +
-            "Step 3 can still share what the app read."
+        : _workspace.SessionActive ? "Stop mapping for steps 1 and 2. Export is still available."
+        : board.Firmware.Version is null ? "Steps 1 and 2 need a firmware reading. Export is still available."
         : null;
 
     /// <summary>The sensor check is waiting for readings or a key press.</summary>
@@ -354,14 +342,16 @@ public sealed class KeyboardViewModel : ObservableObject
             if (nowMs - _checkSince > CheckTimeoutMs)
             {
                 // The poller's reason is for the log and the maintainer; the window says it plainly.
-                if (_services.Sensor.Problem is { } problem)
+                var problem = _services.Sensor.Problem;
+                if (problem is not null)
                 {
                     _services.Log("Sensor check problem: " + problem);
                 }
-                EndCheck(_services.Sensor.Problem is not null
+                EndCheck(problem is not null
                     ? "The keyboard's replies were not sensor readings the app could use."
                     : "No readings came from the keyboard's sensors.",
-                    SensorCheckResult.Failed, next: "Run the check again. If it still fails, share a capture in step 3.");
+                    SensorCheckResult.Failed, next: "Retry. If it fails again, share a capture in step 3.",
+                    display: problem is null ? "No sensor readings." : "Unreadable sensor reply.");
             }
             return;
         }
@@ -391,8 +381,7 @@ public sealed class KeyboardViewModel : ObservableObject
         {
             var w = _services.KeyName(DefaultProfiles.Key.W);
             EndCheck("No sensor moved during the check.", SensorCheckResult.Failed,
-                next: $"Run it again and hold {w} all the way down when it asks. If nothing moves again, this keyboard may not answer " +
-                    "the way the tested ones do. Share a capture in step 3.");
+                next: $"Retry and hold {w} fully down when prompted.\nStill no movement? This model may respond differently. Share a capture in step 3.");
         }
     }
 
@@ -404,13 +393,12 @@ public sealed class KeyboardViewModel : ObservableObject
     private string WhichSensor(int sensor)
     {
         var w = _services.KeyName(DefaultProfiles.Key.W);
-        var moved = SensorMap.DefaultKeyAt(sensor) switch
+        return SensorMap.DefaultKeyAt(sensor) switch
         {
-            { } key when key == DefaultProfiles.Key.W => null,
-            { } key => $"Sensor {sensor} moved, which the app maps to {_services.KeyName(key)}, not {w}.",
-            null => $"Sensor {sensor} moved, which has no key in the app's map.",
+            { } key when key == DefaultProfiles.Key.W => $"Sensor {sensor} matches {w}.",
+            { } key => $"Sensor {sensor} matches {_services.KeyName(key)} instead of {w}.",
+            null => $"Sensor {sensor} has no assigned key.",
         };
-        return moved ?? $"Sensor {sensor} moved, the one the app maps to {w}.";
     }
 
     /// <summary>
@@ -493,7 +481,7 @@ public sealed class KeyboardViewModel : ObservableObject
                 // The session takes the board, so the check would only time out.
                 if (_workspace.SessionActive && IsChecking)
                 {
-                    EndCheck("The check stopped when mapping started. Run it again.");
+                    EndCheck("The check stopped when mapping started. Run it again.", display: "Mapping interrupted the check. Try again.");
                 }
                 RefreshTryIt();
                 if (!_workspace.SessionActive)
@@ -522,7 +510,7 @@ public sealed class KeyboardViewModel : ObservableObject
             _workspace.Board = null;
             if (IsChecking)
             {
-                EndCheck("The check stopped because the keyboard was unplugged or changed. Run it again.");
+                EndCheck("The check stopped because the keyboard was unplugged or changed. Run it again.", display: "Keyboard disconnected or changed. Check again.");
             }
         }
         else if (_workspace.Board?.Info != _selected.Info && !_reading)
@@ -539,7 +527,7 @@ public sealed class KeyboardViewModel : ObservableObject
         _workspace.Board = null;
         if (IsChecking)
         {
-            EndCheck("The check stopped because the keyboard was unplugged or changed. Run it again.");
+            EndCheck("The check stopped because the keyboard was unplugged or changed. Run it again.", display: "Keyboard disconnected or changed. Check again.");
         }
         else
         {
@@ -599,11 +587,11 @@ public sealed class KeyboardViewModel : ObservableObject
     /// The Keyboard page closed or the window lost focus. A check left running would read
     /// keys typed elsewhere while its prompt is out of sight.
     /// </summary>
-    public void StopCheck(string why)
+    public void StopCheck(string why, string? display = null)
     {
         if (IsChecking)
         {
-            EndCheck(why);
+            EndCheck(why, display: display);
         }
     }
 
@@ -630,15 +618,16 @@ public sealed class KeyboardViewModel : ObservableObject
         ExportText = null;
         _rejectedBefore = _services.Sensor.Rejected;
         _capturedFrom = _workspace.Board is { } board ? (board.Info, board.Firmware.Version) : null;
-        CheckText = "Reading the sensors. Keep your hands off the keyboard for a moment.";
+        CheckText = "Keep your hands off the keyboard.";
         _services.Sensor.Want(this, true);
         RefreshTryIt();
     }
 
+    /// <param name="log">The original check result without key names.</param>
     /// <param name="result">How the check ended, or null when it stopped before it had an answer.</param>
-    /// <param name="detail">Shown after the text but kept out of the log, which names keys only for calibration.</param>
-    /// <param name="next">A failed check's next step, shown in bold under the text and kept out of the log.</param>
-    private void EndCheck(string text, SensorCheckResult? result = null, string? detail = null, string? next = null)
+    /// <param name="display">Use a shorter message or name the sensor and key in the window.</param>
+    /// <param name="next">A failed check's next step, shown below the result and kept out of the log.</param>
+    private void EndCheck(string log, SensorCheckResult? result = null, string? display = null, string? next = null)
     {
         CancelCheck();
         _checkResult = result;
@@ -650,8 +639,8 @@ public sealed class KeyboardViewModel : ObservableObject
         Raise(nameof(CalibrateNext));
         Raise(nameof(CheckNext));
         Raise(nameof(CheckLabel));
-        CheckText = detail is null ? text : text + " " + detail;
-        _services.Log("Sensor check: " + text);
+        CheckText = display ?? log;
+        _services.Log("Sensor check: " + log);
         CheckEnded?.Invoke();
     }
 
@@ -690,13 +679,12 @@ public sealed class KeyboardViewModel : ObservableObject
             _issueUrl = IssueUrl(info, board);
             _exported = true;
             var folder = Path.GetDirectoryName(path) is { } dir && Path.GetFileName(dir) is { Length: > 0 } name ? name : Path.GetDirectoryName(path);
-            _exportText = $"Saved {Path.GetFileName(path)} in {folder}. Press Open a new issue. The form fills in what the app knows. " +
-                "Fill in the rest and attach the file.";
+            _exportText = $"Saved {Path.GetFileName(path)} in {folder}.\nOpen a new issue, complete the prefilled form and attach the file.";
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             _exported = false;
-            _exportText = "The capture could not be saved: " + e.Message + " Export again and choose another folder.";
+            _exportText = "Couldn't save the capture. " + e.Message + "\nExport to another folder.";
         }
         // Both may hold the same values for another board, so the page is told either way.
         Raise(nameof(Exported));

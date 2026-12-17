@@ -91,7 +91,7 @@
           <DockPanel Style="{StaticResource Row}">
             <ui:Button DockPanel.Dock="Right" Margin="16,0,0,0" Style="{StaticResource SecondaryButton}" Icon="{ui:SymbolIcon Open24}"
                        Content="How to add a model" Command="{Binding OpenAddGuide}" />
-            <ui:TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center" Text="Already plugged in? The list only shows known Apex Pro models." />
+            <ui:TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center" Text="Only known Apex Pro models appear here." />
           </DockPanel>
         </StackPanel>
       </StackPanel>
@@ -117,13 +117,31 @@
                     <ui:TextBlock Style="{StaticResource StepNumberText}" Text="1" />
                   </Border>
                   <ui:SymbolIcon Style="{StaticResource StepDone}" Visibility="{Binding HasConsented, Converter={StaticResource ShowWhenTrue}}" />
-                  <ui:TextBlock Style="{StaticResource StepTitle}" Text="Let the app read the sensors" />
+                  <ui:TextBlock Style="{StaticResource StepTitle}" Text="Allow sensor reads" />
                 </DockPanel>
                 <StackPanel Margin="36,4,0,0" Visibility="{Binding HasConsented, Converter={StaticResource ShowWhenAbsent}}">
-                  <ui:TextBlock Style="{StaticResource Body}" Text="{x:Static vm:KeyboardViewModel.ConsentText}" />
-                  <ui:TextBlock Margin="0,8,0,12" Style="{StaticResource Body}"
-                                Text="The app remembers your choice for this keyboard. The check starts as soon as you accept. Take your hands off the keyboard." />
-                  <ui:Button HorizontalAlignment="Left" Content="Accept the risk and read the sensors" Command="{Binding Consent}">
+                  <DockPanel Margin="0,4,0,0">
+                    <ui:TextBlock Style="{StaticResource Label}" VerticalAlignment="Top" Text="What it sends" />
+                    <ui:TextBlock Style="{StaticResource Body}" Text="The same key depth request used on the original Apex Pro TKL." />
+                  </DockPanel>
+                  <DockPanel Margin="0,4,0,0">
+                    <ui:TextBlock Style="{StaticResource Label}" VerticalAlignment="Top" Text="Risk" />
+                    <ui:TextBlock Style="{StaticResource Body}" Text="This model is untested. It will likely respond the same way." />
+                  </DockPanel>
+                  <DockPanel Margin="0,4,0,0">
+                    <ui:TextBlock Style="{StaticResource Label}" VerticalAlignment="Top" Text="If it acts oddly" />
+                    <ui:TextBlock Style="{StaticResource Body}" Text="Unplug the keyboard and plug it back in." />
+                  </DockPanel>
+                  <DockPanel Margin="0,4,0,0">
+                    <ui:TextBlock Style="{StaticResource Label}" VerticalAlignment="Top" Text="Privacy" />
+                    <ui:TextBlock Style="{StaticResource Body}" Text="Replies stay in memory unless you export a capture. Apex Analog Mapper never sends them anywhere." />
+                  </DockPanel>
+                  <DockPanel Margin="0,4,0,0">
+                    <ui:TextBlock Style="{StaticResource Label}" VerticalAlignment="Top" Text="Permission" />
+                    <ui:TextBlock Style="{StaticResource Body}" Text="Your choice is saved for this keyboard." />
+                  </DockPanel>
+                  <ui:TextBlock Margin="0,12,0,8" Style="{StaticResource RowTitle}" Text="Hands off the keyboard. Accepting starts the check immediately." />
+                  <ui:Button HorizontalAlignment="Left" Content="Accept the risk and check" Command="{Binding Consent}">
                     <ui:Button.Style>
                       <Style TargetType="ui:Button" BasedOn="{StaticResource PrimaryButton}">
                         <Style.Triggers>
@@ -236,14 +254,17 @@
                 <ui:TextBlock Style="{StaticResource StepTitle}" Text="Export a capture" />
               </DockPanel>
               <StackPanel Margin="36,4,0,0">
-                <ui:TextBlock Style="{StaticResource Body}" Text="You can share a capture on GitHub to help test this model." />
+                <ui:TextBlock Style="{StaticResource Body}" Text="Share a capture on GitHub to help test this model." />
                 <Expander Margin="0,8,0,0" Header="What the file includes" HorizontalContentAlignment="Stretch">
                   <StackPanel>
                     <ItemsControl ItemsSource="{x:Static vm:KeyboardViewModel.CaptureHolds}" Focusable="False"
                                   AutomationProperties.Name="What a capture holds" ItemTemplate="{StaticResource Bullet}" />
-                    <ItemsControl Margin="16,0,0,0" ItemsSource="{x:Static vm:KeyboardViewModel.CheckHolds}" Focusable="False"
+                    <ui:TextBlock Style="{StaticResource RowTitle}" Margin="{StaticResource AboveAction}" Text="Last check on this keyboard, when available" />
+                    <ItemsControl ItemsSource="{x:Static vm:KeyboardViewModel.CheckHolds}" Focusable="False"
                                   AutomationProperties.Name="What a capture holds from the last check" ItemTemplate="{StaticResource Bullet}" />
-                    <ui:TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" Text="{x:Static vm:KeyboardViewModel.CaptureLimits}" />
+                    <ui:TextBlock Style="{StaticResource RowTitle}" Margin="{StaticResource AboveAction}" Text="Privacy" />
+                    <ItemsControl ItemsSource="{x:Static vm:KeyboardViewModel.CaptureLimits}" Focusable="False"
+                                  AutomationProperties.Name="Capture privacy" ItemTemplate="{StaticResource Bullet}" />
                   </StackPanel>
                 </Expander>
                 <ui:TextBlock Margin="0,8,0,0" Style="{StaticResource Caption}" Text="{Binding ExportNote}" views:Live.Text="{Binding ExportNote}"

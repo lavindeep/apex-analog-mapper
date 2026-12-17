@@ -50,7 +50,7 @@
             </StackPanel>
             <ui:TextBlock Style="{StaticResource SectionTitle}" Margin="0" VerticalAlignment="Center" Text="Bindings" />
           </DockPanel>
-          <ui:TextBlock Style="{StaticResource Caption}" Margin="12,4,12,12" Text="Add a key or a stick to start this profile."
+          <ui:TextBlock Style="{StaticResource Caption}" Margin="12,4,12,12" Text="Add a key or stick to get started."
                         Visibility="{Binding HasItems, ElementName=Bindings, Converter={StaticResource ShowWhenAbsent}}" />
           <ListBox x:Name="Bindings" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" AutomationProperties.Name="Bindings"
                    ItemContainerStyle="{StaticResource SelectionRow}" Template="{StaticResource PageList}">
@@ -189,10 +189,6 @@
                                  Visibility="{Binding Preview, Converter={StaticResource ShowWhenPresent}}">
                       <StackPanel Orientation="Horizontal">
                         <StackPanel Margin="0,0,32,0">
-                          <ui:TextBlock Style="{StaticResource Caption}" Text="Key" />
-                          <ui:TextBlock Style="{StaticResource Stat}" Text="{Binding Preview.Key}" />
-                        </StackPanel>
-                        <StackPanel Margin="0,0,32,0">
                           <ui:TextBlock Style="{StaticResource Caption}" Text="Key depth" />
                           <ui:TextBlock Style="{StaticResource Stat}" Text="{Binding Preview.Depth, StringFormat=P0}" />
                         </StackPanel>
@@ -215,7 +211,7 @@
               </Grid>
               <StackPanel Visibility="{Binding IsCustom, Converter={StaticResource ShowWhenAbsent}}">
                 <ui:TextBlock Style="{StaticResource Body}" Text="{Binding PresetText}" views:Live.Text="{Binding PresetText}" />
-                <ui:TextBlock Style="{StaticResource Caption}" Margin="{StaticResource AboveCaption}" Text="Choose Custom to tune the response and see live readings." />
+                <ui:TextBlock Style="{StaticResource Caption}" Margin="{StaticResource AboveCaption}" Text="Choose Custom to tune the curve with live readings." />
               </StackPanel>
               <StackPanel Margin="{StaticResource AboveAction}" Visibility="{Binding IsCustom, Converter={StaticResource ShowWhenTrue}}">
                 <StackPanel.Resources>
@@ -232,33 +228,33 @@
                   <Slider Style="{StaticResource FractionSlider}" Minimum="-2" Maximum="2" TickFrequency="0.05" SmallChange="0.05" LargeChange="0.5"
                           Value="{Binding Exponent, Converter={StaticResource ExponentToPosition}}" AutomationProperties.Name="Curve"
                           AutomationProperties.ItemStatus="{Binding CurveText}" AutomationProperties.HelpText="Left is eager, the middle is straight, right is gentle."
-                          ToolTip="The middle is straight. Toward Eager the output rises early in the press, toward Gentle it rises late." />
+                          ToolTip="Move left for earlier output, right for later. Centre is linear." />
                 </DockPanel>
                 <DockPanel>
                   <ui:TextBlock Style="{StaticResource TuningLabel}" Text="Dead zone" />
                   <ui:TextBlock Style="{StaticResource SliderValue}" Text="{Binding Deadzone, StringFormat=P0}" />
                   <Slider Style="{StaticResource FractionSlider}" Maximum="0.5" Value="{Binding Deadzone}"
                           AutomationProperties.Name="Dead zone" AutomationProperties.ItemStatus="{Binding Deadzone, StringFormat=P0}"
-                          ToolTip="How far the key goes before there is any output." />
+                          ToolTip="Key travel before output starts." />
                 </DockPanel>
                 <DockPanel>
                   <ui:TextBlock Style="{StaticResource TuningLabel}" Text="{Binding SaturationName}" />
                   <ui:TextBlock Style="{StaticResource SliderValue}" Text="{Binding Saturation, StringFormat=P0}" />
                   <Slider Style="{StaticResource FractionSlider}" Minimum="0.05" Value="{Binding Saturation}"
                           AutomationProperties.Name="{Binding SaturationName}" AutomationProperties.ItemStatus="{Binding Saturation, StringFormat=P0}"
-                          ToolTip="How far the key goes before the output, or in Rate mode the stick's speed, is full." />
+                          ToolTip="Key depth for maximum output or stick speed." />
                 </DockPanel>
                 <DockPanel>
                   <ui:TextBlock Style="{StaticResource TuningLabel}" Text="Press ramp" />
                   <ui:TextBlock Style="{StaticResource SliderValue}" Text="{Binding PressRampMs, StringFormat={}{0:F0} ms}" />
                   <Slider Style="{StaticResource Milliseconds}" Value="{Binding PressRampMs}" AutomationProperties.Name="Press ramp, milliseconds"
-                          ToolTip="The shortest time the output takes to go from none to full. 0 follows the key directly." />
+                          ToolTip="Minimum time to reach full output. Use 0 for instant response." />
                 </DockPanel>
                 <DockPanel>
                   <ui:TextBlock Style="{StaticResource TuningLabel}" Text="Release ramp" />
                   <ui:TextBlock Style="{StaticResource SliderValue}" Text="{Binding ReleaseRampMs, StringFormat={}{0:F0} ms}" />
                   <Slider Style="{StaticResource Milliseconds}" Value="{Binding ReleaseRampMs}" AutomationProperties.Name="Release ramp, milliseconds"
-                          ToolTip="The shortest time the output takes to go from full to none. 0 follows the key directly." />
+                          ToolTip="Minimum time to return to zero. Use 0 for instant release." />
                 </DockPanel>
                 <StackPanel Visibility="{Binding IsAxis, Converter={StaticResource ShowWhenTrue}}">
                   <Grid Margin="{StaticResource AboveAction}">
@@ -284,13 +280,13 @@
                       <ui:TextBlock Style="{StaticResource TuningLabel}" Text="Centre to edge" />
                       <ui:TextBlock Style="{StaticResource SliderValue}" Text="{Binding RateMs, StringFormat={}{0:F0} ms}" />
                       <Slider Style="{StaticResource Milliseconds}" Minimum="1" Value="{Binding RateMs}" AutomationProperties.Name="Centre to edge, milliseconds"
-                              ToolTip="How long a fully pressed key takes to move the stick from centre to the edge." />
+                              ToolTip="Time to reach the edge at full key depth." />
                     </DockPanel>
                     <DockPanel>
                       <ui:TextBlock Style="{StaticResource TuningLabel}" Text="Edge to centre" />
                       <ui:TextBlock Style="{StaticResource SliderValue}" Text="{Binding ReturnMs, StringFormat={}{0:F0} ms}" />
                       <Slider Style="{StaticResource Milliseconds}" Value="{Binding ReturnMs}" AutomationProperties.Name="Edge to centre, milliseconds"
-                              ToolTip="How long the stick takes to go back to centre once the keys are released." />
+                              ToolTip="Time to recentre after release." />
                     </DockPanel>
                   </StackPanel>
                 </StackPanel>

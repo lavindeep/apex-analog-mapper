@@ -26,17 +26,17 @@ public sealed class UpdatesViewModelTests : IDisposable
 
         var updates = Create();
 
-        Assert.Equal("Version 0.5.1 is available. Update downloads it, and it installs when you restart the app.", updates.Text);
+        Assert.Equal("Version 0.5.1 available. Download now and install on restart.", updates.Text);
         Assert.Equal("Update", updates.ActText);
         Assert.Equal((_h.Clock, "0.5.1"), (_h.SavedSettings.UpdateCheckedAt, _h.SavedSettings.UpdateFound));
 
         _h.Clock += UpdatesViewModel.CacheFor - TimeSpan.FromMinutes(1);
         _h.Updates.Newest = "0.5.2";
-        Assert.Equal("Version 0.5.1 is available. Update downloads it, and it installs when you restart the app.", Create().Text);
+        Assert.Equal("Version 0.5.1 available. Download now and install on restart.", Create().Text);
         Assert.Single(_h.Updates.Asked);
 
         _h.Clock += TimeSpan.FromMinutes(1);
-        Assert.Equal("Version 0.5.2 is available. Update downloads it, and it installs when you restart the app.", Create().Text);
+        Assert.Equal("Version 0.5.2 available. Download now and install on restart.", Create().Text);
         Assert.Equal(2, _h.Updates.Asked.Count);
     }
 
@@ -47,7 +47,7 @@ public sealed class UpdatesViewModelTests : IDisposable
         _h.Updates.Hold = new TaskCompletionSource();
         var setup = new SetupViewModel(_h.Services, _h.Workspace, _h.SavedSettings);
         var updates = setup.Updates;
-        Assert.Equal("Looking for a newer version.", updates.Text);
+        Assert.Equal("Checking for updates.", updates.Text);
         Assert.Null(updates.ActText);
         var raised = new List<string?>();
         setup.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
@@ -57,7 +57,7 @@ public sealed class UpdatesViewModelTests : IDisposable
         _h.Updates.Hold.SetResult();
 
         Assert.Equal("Update", updates.ActText);
-        Assert.Equal("Version 0.5.1 is available. Update downloads it, and it installs when you restart the app.", updates.Notice);
+        Assert.Equal("Version 0.5.1 available. Download now and install on restart.", updates.Notice);
         Assert.Contains(nameof(updates.Text), raised);
         Assert.Contains(nameof(updates.Spoken), raised);
         Assert.Contains(nameof(updates.ActText), raised);
@@ -82,7 +82,7 @@ public sealed class UpdatesViewModelTests : IDisposable
         var updates = Create();
 
         Assert.Empty(_h.Updates.Asked);
-        Assert.Equal("This is the newest version.", updates.Text);
+        Assert.Equal("Up to date.", updates.Text);
         Assert.Equal("Check for updates", updates.ActText);
     }
 
@@ -98,11 +98,11 @@ public sealed class UpdatesViewModelTests : IDisposable
         Assert.Null(_h.SavedSettings.UpdateCheckedAt);
 
         updates.Act.Execute(null);
-        Assert.Equal("Could not reach GitHub to look for a newer version. Check the connection and press Check for updates again.", updates.Text);
+        Assert.Equal("Can't reach GitHub. Check your connection and try again.", updates.Text);
 
         _h.Updates.Fault = null;
         updates.Act.Execute(null);
-        Assert.Equal("This is the newest version.", updates.Text);
+        Assert.Equal("Up to date.", updates.Text);
     }
 
     [Fact]
@@ -111,16 +111,16 @@ public sealed class UpdatesViewModelTests : IDisposable
         _h.Updates.Newest = "0.5.1";
         var updates = Create();
         _h.Updates.Hold = new TaskCompletionSource();
-        Assert.Equal("Version 0.5.1 is available. Update downloads it, and it installs when you restart the app.", updates.Notice);
+        Assert.Equal("Version 0.5.1 available. Download now and install on restart.", updates.Notice);
 
         updates.Act.Execute(null);
         var raised = new List<string?>();
         updates.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
         _h.Updates.Progress!(42);
-        Assert.Equal("Downloading version 0.5.1: 42%.", updates.Text);
+        Assert.Equal("Downloading 0.5.1 (42%).", updates.Text);
         Assert.Contains(nameof(updates.Text), raised);
         Assert.Contains(nameof(updates.Notice), raised);
-        Assert.Equal("Downloading version 0.5.1: 42%.", updates.Notice);
+        Assert.Equal("Downloading 0.5.1 (42%).", updates.Notice);
         Assert.Equal("Downloading version 0.5.1.", updates.Spoken);
         Assert.Equal(updates.Spoken, updates.NoticeSpoken);
         Assert.Null(updates.ActText);
@@ -128,13 +128,13 @@ public sealed class UpdatesViewModelTests : IDisposable
         _h.Updates.Hold.SetResult();
 
         Assert.Equal("Restart and update", updates.ActText);
-        Assert.Equal("Version 0.5.1 is downloaded. Stop mapping, then press Restart and update to install it now, or it installs the next time the app starts.", updates.Text);
+        Assert.Equal("Version 0.5.1 installs on restart.\nStop mapping before restarting.", updates.Text);
         Assert.False(updates.Act.CanExecute(null));
 
         _h.Workspace.ProfileUnsaved = true;
-        Assert.StartsWith("Version 0.5.1 is downloaded. Stop mapping and save or discard your profile changes, then press Restart and update", updates.Text);
+        Assert.StartsWith("Version 0.5.1 installs on restart.\nStop mapping and save or discard changes before restarting.", updates.Text);
         _h.Workspace.Session = SessionState.Idle;
-        Assert.StartsWith("Version 0.5.1 is downloaded. Save or discard your profile changes, then press Restart and update", updates.Text);
+        Assert.StartsWith("Version 0.5.1 installs on restart.\nSave or discard changes before restarting.", updates.Text);
         Assert.False(updates.Act.CanExecute(null));
 
         _h.Workspace.ProfileUnsaved = false;
@@ -151,7 +151,7 @@ public sealed class UpdatesViewModelTests : IDisposable
         var updates = Create();
         _h.Workspace.Session = SessionState.Running;
 
-        Assert.Equal("Version 0.5.1 is available. Stop mapping to update.", updates.Text);
+        Assert.Equal("Version 0.5.1 available. Stop mapping to update.", updates.Text);
         Assert.False(updates.Act.CanExecute(null));
 
         var raised = new List<string?>();
@@ -164,16 +164,16 @@ public sealed class UpdatesViewModelTests : IDisposable
 
         _h.Updates.Fault = new HttpRequestException("The connection was reset.");
         updates.Act.Execute(null);
-        Assert.Equal("The download failed. Press Update to try again.", updates.Text);
+        Assert.Equal("Download failed. Press Update to retry.", updates.Text);
         Assert.Equal("Update", updates.ActText);
         Assert.Equal(0, _h.Updates.Installs);
         _h.Workspace.Session = SessionState.Running;
-        Assert.Equal("The download failed. Stop mapping, then press Update to try again.", updates.Text);
+        Assert.Equal("Download failed. Stop mapping, then press Update to retry.", updates.Text);
         _h.Workspace.Session = SessionState.Idle;
 
         _h.Updates.Fault = null;
         updates.Act.Execute(null);
-        Assert.StartsWith("Version 0.5.1 is downloaded.", updates.Text);
+        Assert.StartsWith("Version 0.5.1 installs on restart.", updates.Text);
     }
 
     [Fact]
@@ -188,7 +188,7 @@ public sealed class UpdatesViewModelTests : IDisposable
 
         updates.Act.Execute(null);
 
-        Assert.Equal("The update could not start. Close the app and open it again to install it. The log says why it failed.", updates.Text);
+        Assert.Equal("Update failed. Reopen Apex Analog Mapper to install it. Check the log for details.", updates.Text);
         Assert.Contains(nameof(updates.Text), raised);
         Assert.Contains(nameof(updates.Spoken), raised);
         Assert.Equal("Restart and update", updates.ActText);
@@ -209,12 +209,12 @@ public sealed class UpdatesViewModelTests : IDisposable
 
         updates.Act.Execute(null);
 
-        Assert.Equal("That version is no longer available. This is the newest version.", updates.Text);
+        Assert.Equal("Update withdrawn. You're up to date.", updates.Text);
         Assert.Equal(updates.Text, updates.Notice);
         Assert.Equal("Check for updates", updates.ActText);
 
         updates.Act.Execute(null);
-        Assert.Equal("This is the newest version.", updates.Text);
+        Assert.Equal("Up to date.", updates.Text);
         Assert.Equal(updates.Text, updates.Notice);
     }
 
@@ -234,7 +234,7 @@ public sealed class UpdatesViewModelTests : IDisposable
         var test = Create(alpha);
         Assert.False(test.CanChoosePrereleases);
         test.Act.Execute(null);
-        Assert.StartsWith("Version 0.5.0-alpha.2 is downloaded.", test.Text);
+        Assert.StartsWith("Version 0.5.0-alpha.2 installs on restart.", test.Text);
     }
 
     [Fact]
@@ -250,7 +250,7 @@ public sealed class UpdatesViewModelTests : IDisposable
         answer.SetResult();
 
         Assert.Equal([true, false], _h.Updates.Asked);
-        Assert.Equal("This is the newest version.", updates.Text);
+        Assert.Equal("Up to date.", updates.Text);
         Assert.Null(_h.SavedSettings.UpdateFound);
     }
 
@@ -268,7 +268,7 @@ public sealed class UpdatesViewModelTests : IDisposable
         Assert.Null(updates.Text);
 
         updates.Act.Execute(null);
-        Assert.Equal("Version 0.5.1 is available. Update downloads it, and it installs when you restart the app.", updates.Text);
+        Assert.Equal("Version 0.5.1 available. Download now and install on restart.", updates.Text);
     }
 
     [Fact]
@@ -292,7 +292,7 @@ public sealed class UpdatesViewModelTests : IDisposable
         Assert.Empty(_h.Updates.Asked);
         Assert.Null(updates.ActText);
         Assert.False(updates.CanChoosePrereleases);
-        Assert.Equal("This copy was not installed with the setup program, so it cannot update itself. To get updates, download and run ApexAnalogMapper-win-Setup.exe from the releases page.", updates.Text);
+        Assert.Equal("To get updates, install ApexAnalogMapper-win-Setup.exe from GitHub releases.", updates.Text);
         Assert.True(updates.ShowsReleases);
     }
 
@@ -311,6 +311,6 @@ public sealed class UpdatesViewModelTests : IDisposable
         Assert.Null(updates.ActText);
         Assert.False(updates.CanUpdate);
         Assert.Null(updates.Notice);
-        Assert.Equal("This is a test build from CI, so it does not look for updates.", updates.Text);
+        Assert.Equal("CI builds skip updates.", updates.Text);
     }
 }

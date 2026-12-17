@@ -28,31 +28,31 @@ public sealed class StatusViewModelTests : IDisposable
     public void Start_says_what_is_missing_until_everything_is_in_place()
     {
         var status = Create();
-        Assert.Equal("Plug in your Apex Pro keyboard.", status.Blocker);
+        Assert.Equal("Plug in your Apex Pro.", status.Blocker);
         Assert.Equal(("Keyboard not plugged in", StatusTone.NotReady, false), (status.StateText, status.Tone, status.BlockedByKeyboard));
         Assert.False(status.Start.CanExecute(null));
 
         _h.Keyboards.Refresh();
         status.Tick(_h.Now);
-        Assert.Equal("Choose your keyboard.", status.Blocker);
+        Assert.Equal("Select the Apex Pro you want to use.", status.Blocker);
         Assert.True(status.BlockedByKeyboard);
         _h.Workspace.ReadingFirmware = true;
-        Assert.Equal("Reading the keyboard's firmware.", status.Blocker);
+        Assert.Equal("Waiting for the firmware version.", status.Blocker);
         Assert.False(status.BlockedByKeyboard);
         _h.Workspace.ReadingFirmware = false;
 
         _h.Workspace.Board = new Board(AppHarness.Gen3Info, new FirmwareReading(null, null, "The device is busy."), Consented: false);
         status.Tick(_h.Now);
-        Assert.Equal("The keyboard's firmware could not be read. The device is busy. Unplug the keyboard and plug it back in to try again.", status.Blocker);
+        Assert.Equal("The device is busy. Reconnect the keyboard to retry.", status.Blocker);
 
         _h.Workspace.Board = new Board(AppHarness.Gen3Info, new FirmwareReading("1.0.0", null, null), Consented: false);
         status.Tick(_h.Now);
-        Assert.Equal("Check its sensors first, under Try this keyboard on the Keyboard page.", status.Blocker);
+        Assert.Equal("Run the sensor check under Try this keyboard.", status.Blocker);
         Assert.True(status.BlockedByKeyboard);
 
         _h.ChooseTkl();
         status.Tick(_h.Now);
-        Assert.Equal("Launch your game, then choose its window under Game.", status.Blocker);
+        Assert.Equal("Launch your game and select its window below.", status.Blocker);
         Assert.False(status.BlockedByKeyboard);
 
         _h.Workspace.GamePath = AppHarness.Game;
@@ -69,9 +69,9 @@ public sealed class StatusViewModelTests : IDisposable
         Assert.False(status.BlockedByCalibration);
         Assert.True(status.Start.CanExecute(null));
         Assert.Equal(("Ready", StatusTone.Ready), (status.StateText, status.Tone));
-        Assert.Equal("Press Start, then launch or switch to the game.", status.Reason);
+        Assert.Equal("Start, then switch to your game.", status.Reason);
         _h.Workspace.ProfileUnsaved = true;
-        Assert.EndsWith("Start uses your saved bindings. To use your changes, save them in Edit profiles.", status.Reason);
+        Assert.EndsWith("Start uses saved bindings. Save changes in Edit profiles first.", status.Reason);
         _h.Workspace.ProfileUnsaved = false;
 
         _h.Session.NotStartable = SessionEnd.For(EndReason.DriverMissing);
@@ -87,17 +87,17 @@ public sealed class StatusViewModelTests : IDisposable
         var status = Create();
 
         _h.Workspace.Driver = DriverState.Missing;
-        Assert.Equal($"Install the ViGEmBus controller driver first. Get version {SetupViewModel.DriverVersion} from its release page, run the installer, then come back to this window.", status.Blocker);
+        Assert.Equal($"Install ViGEmBus {SetupViewModel.DriverVersion} from its official releases page.", status.Blocker);
         Assert.True(status.BlockedByDriver);
         status.OpenDriverPage.Execute(null);
         Assert.Equal([SetupViewModel.DriverPage], _h.Opened);
 
         _h.Workspace.Driver = DriverState.NotStarted;
-        Assert.Equal(SessionEnd.For(EndReason.DriverNotStarted).Message, status.Blocker);
+        Assert.Equal("Restart your PC to start ViGEmBus.", status.Blocker);
         Assert.False(status.BlockedByDriver);
 
         _h.Workspace.Driver = DriverState.Running;
-        Assert.Equal("Plug in your Apex Pro keyboard.", status.Blocker);
+        Assert.Equal("Plug in your Apex Pro.", status.Blocker);
     }
 
     [Fact]
@@ -117,7 +117,7 @@ public sealed class StatusViewModelTests : IDisposable
         Assert.True(status.Start.CanExecute(null));
         Assert.Contains(_h.Log, line => line.StartsWith("Start failed: System.InvalidOperationException: The pad could not be connected.", StringComparison.Ordinal));
         Assert.Equal(("Couldn't start mapping", StatusTone.NotReady), (status.StateText, status.Tone));
-        Assert.Equal("Mapping could not start because of an unexpected error. Press Start to try again.", status.Reason);
+        Assert.Equal("Unexpected error. Press Start to retry.", status.Reason);
     }
 
     [Fact]
@@ -176,7 +176,7 @@ public sealed class StatusViewModelTests : IDisposable
         var status = Create();
 
         Assert.Null(status.Blocker);
-        Assert.Contains("The Apex Pro Gen 3 is not on the tested list yet. If mapping acts oddly, stop it and report it on GitHub.", status.Warnings);
+        Assert.Contains("Apex Pro Gen 3 is untested", status.Warnings.Select(w => w.Title));
     }
 
     [Fact]
@@ -191,7 +191,7 @@ public sealed class StatusViewModelTests : IDisposable
         }
 
         Assert.StartsWith("Settings could not be saved", _h.Workspace.SettingsProblem);
-        Assert.Contains(_h.Workspace.SettingsProblem, status.Warnings);
+        Assert.Contains(_h.Workspace.SettingsProblem, status.Warnings.Select(w => w.Detail));
     }
 
     [Fact]
@@ -231,7 +231,7 @@ public sealed class StatusViewModelTests : IDisposable
         Assert.Equal(SessionState.Idle, _h.Workspace.Session);
         Assert.Null(_h.Workspace.RunningProfileText);
         Assert.Equal("Ready", status.StateText);
-        Assert.Equal("Press Start, then launch or switch to the game.", status.Reason);
+        Assert.Equal("Start, then switch to your game.", status.Reason);
     }
 
     [Fact]
@@ -246,10 +246,14 @@ public sealed class StatusViewModelTests : IDisposable
             SensorProblem: "The keyboard stopped answering.", KeysAwaitingRelease: false, SubmitCount: 0, HookReinstalls: 0, RestartRequired: false);
         status.Tick(_h.Now);
 
-        const string Warning = "2 analog keys are working as on/off keys because their readings are late or missing. They turn analog again when the readings return. " +
+        const string Warning = "2 keys fell back to on/off";
+        const string log = "2 analog keys are working as on/off keys because their readings are late or missing. They turn analog again when the readings return. " +
             "If this lasts, stop mapping, then unplug the keyboard and plug it back in.";
-        Assert.Contains(Warning, status.Warnings);
-        Assert.Contains("Warning: " + Warning, _h.Log);
+        Assert.Contains(Warning, status.Warnings.Select(w => w.Title));
+        var fallback = Assert.Single(status.Warnings);
+        Assert.Equal("Readings are late or missing. If this lasts, stop mapping and reconnect the keyboard.", fallback.Detail);
+        Assert.Equal("Analog control resumes when readings return.", fallback.Hint);
+        Assert.Contains("Warning: " + log, _h.Log);
         Assert.Contains("Sensor fault: The keyboard stopped answering.", _h.Log);
 
         // Logged once a session, not every time the card reads the status or the fault comes back.
@@ -257,7 +261,7 @@ public sealed class StatusViewModelTests : IDisposable
         status.Tick(_h.Now + StatusViewModel.RefreshMs);
         _h.Session.NextStatus = faulty with { FallbackKeys = 0, SensorProblem = null };
         status.Tick(_h.Now + 2 * StatusViewModel.RefreshMs);
-        Assert.DoesNotContain(Warning, status.Warnings);
+        Assert.DoesNotContain(Warning, status.Warnings.Select(w => w.Title));
         _h.Session.NextStatus = faulty;
         status.Tick(_h.Now + 3 * StatusViewModel.RefreshMs);
         Assert.Single(_h.Log, line => line.StartsWith("Sensor fault", StringComparison.Ordinal));
@@ -284,7 +288,7 @@ public sealed class StatusViewModelTests : IDisposable
         Assert.Contains("Session ended (EngineFault): " + Why, _h.Log);
 
         _h.Workspace.ProfileUnsaved = true;
-        Assert.Equal(Why + " Start uses your saved bindings. To use your changes, save them in Edit profiles.", status.Reason);
+        Assert.Equal(Why + "\nStart uses saved bindings. Save changes in Edit profiles first.", status.Reason);
     }
 
     [Fact]
@@ -312,19 +316,19 @@ public sealed class StatusViewModelTests : IDisposable
         _h.Session.NextStatus = new SessionStatus(SessionState.Running, null, GameRunning: false, false, Elevation.Visible, 0, null, false, 0, 0, false);
         status.Tick(_h.Now);
         Assert.Equal("Mapping, waiting for the game", status.StateText);
-        Assert.Equal("Launch the game. The controller starts moving once it is in front.", status.Reason);
+        Assert.Equal("Launch your game and keep it in front.", status.Reason);
         Assert.Empty(status.Warnings);
 
         _h.Session.NextStatus = _h.Session.NextStatus with { GameRunning = true, KeysAwaitingRelease = true, HookReinstalls = 2 };
         status.Tick(_h.Now + StatusViewModel.RefreshMs);
         Assert.Equal("Mapping, game in background", status.StateText);
-        Assert.Equal("Switch to the game. If it does not see the controller, press Stop, close the game, press Start, then open the game again.", status.Reason);
+        Assert.Equal("Switch to your game.\nNo controller? Stop, close the game, then Start and relaunch.", status.Reason);
 
         _h.Session.NextStatus = _h.Session.NextStatus with { GameHasFocus = true };
         status.Tick(_h.Now + 2 * StatusViewModel.RefreshMs);
         Assert.Equal("Mapping", status.StateText);
-        Assert.Contains("A key that was already down stays off until you release it once.", status.Notes);
-        Assert.Contains("Windows turned off key blocking 2 times, and the app turned it back on each time.", status.Notes);
+        Assert.Contains("Release held keys to enable them.", status.Notes);
+        Assert.Contains("Windows disabled key blocking 2 times. It's back on.", status.Notes);
         Assert.Empty(status.Warnings);
 
         // Only the note that changed is replaced.
@@ -333,7 +337,7 @@ public sealed class StatusViewModelTests : IDisposable
         _h.Session.NextStatus = _h.Session.NextStatus with { HookReinstalls = 3 };
         status.Tick(_h.Now + 3 * StatusViewModel.RefreshMs);
         Assert.Equal([System.Collections.Specialized.NotifyCollectionChangedAction.Remove, System.Collections.Specialized.NotifyCollectionChangedAction.Add], changes);
-        Assert.Contains("A key that was already down stays off until you release it once.", status.Notes);
+        Assert.Contains("Release held keys to enable them.", status.Notes);
     }
 
     [Fact]
@@ -346,7 +350,7 @@ public sealed class StatusViewModelTests : IDisposable
         _h.Session.NextStatus = behind;
         await status.StartAsync();
         status.Tick(_h.Now);
-        Assert.Equal("Mapping, but the game runs as administrator", status.StateText);
+        Assert.Equal("Mapping blocked", status.StateText);
 
         // In front, the session's own reading wins and then holds.
         _h.Session.NextStatus = behind with { GameHasFocus = true };
@@ -367,21 +371,21 @@ public sealed class StatusViewModelTests : IDisposable
 
         _h.Session.NextStatus = elevated;
         status.Tick(_h.Now);
-        const string whatHappens = " Its keys reach it as plain key presses and the controller stays at rest. To map it, close this app, then right-click it and choose Run as administrator.";
-        Assert.Contains("Because the game runs as administrator and this app does not, this app leaves it alone." + whatHappens, status.Warnings);
-        Assert.Equal(("Mapping, but the game runs as administrator", StatusTone.NotReady), (status.StateText, status.Tone));
+        const string whatHappens = "Keys pass through. The controller stays at rest.\nReopen Apex Analog Mapper with Run as administrator.";
+        Assert.Contains(status.Warnings, w => w.Title == "The game runs as administrator" && w.Detail == whatHappens);
+        Assert.Equal(("Mapping blocked", StatusTone.NotReady), (status.StateText, status.Tone));
 
         // This window in front: the session no longer sees the game, but the cause still holds.
         _h.Session.NextStatus = elevated with { GameElevation = Elevation.Visible, GameHasFocus = false };
         status.Tick(_h.Now + StatusViewModel.RefreshMs / 2);
-        Assert.Equal("Mapping, but the game runs as administrator", status.StateText);
-        Assert.Contains(status.Warnings, w => w.StartsWith("Because the game runs as administrator", StringComparison.Ordinal));
+        Assert.Equal("Mapping blocked", status.StateText);
+        Assert.Contains(status.Warnings, w => w.Title == "The game runs as administrator");
 
         _h.Session.NextStatus = elevated with { GameElevation = Elevation.Unknown };
         status.Tick(_h.Now + StatusViewModel.RefreshMs);
-        Assert.Contains("Windows would not say whether the game runs as administrator, so this app leaves it alone." + whatHappens, status.Warnings);
-        Assert.DoesNotContain(status.Warnings, w => w.StartsWith("Because", StringComparison.Ordinal));
-        Assert.Equal("Mapping, but the game may run as administrator", status.StateText);
+        Assert.Contains(status.Warnings, w => w.Title == "The game may run as administrator" && w.Detail == whatHappens);
+        Assert.DoesNotContain(status.Warnings, w => w.Title == "The game runs as administrator");
+        Assert.Equal("Mapping blocked", status.StateText);
 
         // A new copy of the game, not run as administrator.
         _h.Session.NextStatus = elevated with { GameRunning = false, GameElevation = Elevation.Visible, GameHasFocus = false };
@@ -389,13 +393,13 @@ public sealed class StatusViewModelTests : IDisposable
         _h.Session.NextStatus = elevated with { GameElevation = Elevation.Visible, GameHasFocus = true };
         status.Tick(_h.Now + 3 * StatusViewModel.RefreshMs);
         Assert.Equal("Mapping", status.StateText);
-        Assert.DoesNotContain(status.Warnings, w => w.Contains("administrator", StringComparison.Ordinal));
+        Assert.DoesNotContain(status.Warnings, w => w.Title.Contains("administrator", StringComparison.Ordinal));
     }
 
     [Fact]
     public async Task A_key_that_stays_at_the_sensor_s_limit_warns_after_a_few_seconds()
     {
-        const string Warning = "W presses deeper than when it was calibrated, so it reaches full output early. Stop mapping and calibrate W again.";
+        const string Warning = "W reaches full output early";
         _h.MakeReady();
         var status = Create();
         await status.StartAsync();
@@ -404,29 +408,29 @@ public sealed class StatusViewModelTests : IDisposable
         _h.Session.NextStatus = atLimit;
         status.Tick(_h.Now);
         status.Tick(_h.Now + StatusViewModel.AtLimitWarningMs - 1);
-        Assert.DoesNotContain(Warning, status.Warnings);
+        Assert.DoesNotContain(Warning, status.Warnings.Select(w => w.Title));
 
         status.Tick(_h.Now + StatusViewModel.AtLimitWarningMs);
-        Assert.Contains(Warning, status.Warnings);
+        Assert.Contains(Warning, status.Warnings.Select(w => w.Title));
 
         _h.Session.NextStatus = atLimit with { KeysAtLimit = [] };
         status.Tick(_h.Now + StatusViewModel.AtLimitWarningMs + 250);
-        Assert.DoesNotContain(Warning, status.Warnings);
+        Assert.DoesNotContain(Warning, status.Warnings.Select(w => w.Title));
 
         // After Stop, until W is calibrated again.
-        const string Reminder = "While mapping, W pressed deeper than when it was calibrated. Calibrate W again.";
+        const string Reminder = "W exceeded the calibrated depth";
         await status.StopAsync();
-        Assert.Contains(Reminder, status.Warnings);
+        Assert.Contains(Reminder, status.Warnings.Select(w => w.Title));
         var calibration = _h.Workspace.Calibration!;
         // Unplugged and back: the same readings return, so the reminder stays.
         _h.Workspace.Calibration = null;
         _h.Workspace.Calibration = calibration;
-        Assert.Contains(Reminder, status.Warnings);
+        Assert.Contains(Reminder, status.Warnings.Select(w => w.Title));
         _h.Workspace.Calibration = calibration with
         {
             Keys = new Dictionary<ScanCode, KeyCalibration>(calibration.Keys) { [DefaultProfiles.Key.W] = KeyCalibration.Create(850, 4095, 40, 16) },
         };
-        Assert.DoesNotContain(Reminder, status.Warnings);
+        Assert.DoesNotContain(Reminder, status.Warnings.Select(w => w.Title));
     }
 
     [Fact]
@@ -451,7 +455,7 @@ public sealed class StatusViewModelTests : IDisposable
         _h.Session.Move(SessionState.Paused);
         status.Tick(_h.Now + 1250);
         Assert.Null(status.Timing);
-        Assert.Equal("Plug the same keyboard back in and mapping picks up again.", status.Reason);
+        Assert.Equal("Reconnect the same keyboard to resume mapping.", status.Reason);
     }
 
     [Fact]
@@ -466,14 +470,14 @@ public sealed class StatusViewModelTests : IDisposable
         status.Tick(_h.Now);
 
         Assert.True(status.RestartRequired);
-        Assert.Equal(SessionEnd.For(EndReason.RestartRequired).Message, status.Blocker);
+        Assert.Equal("Restart to remove the last virtual controller.", status.Blocker);
         // The stall's own message ends with "Press Start to try again", which a restart has to come before.
         Assert.Null(status.Reason);
         Assert.Empty(status.Warnings);
 
         // A restart would lose edits the profile page has not saved.
         _h.Workspace.ProfileUnsaved = true;
-        Assert.EndsWith("Save or discard your profile changes in Edit profiles first.", status.Blocker);
+        Assert.EndsWith("Save or discard changes in Edit profiles first.", status.Blocker);
         Assert.False(status.Restart.CanExecute(null));
 
         _h.Workspace.ProfileUnsaved = false;

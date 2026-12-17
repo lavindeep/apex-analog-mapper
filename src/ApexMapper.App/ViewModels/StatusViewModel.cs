@@ -13,6 +13,9 @@ using ApexMapper.Windows.Session;
 
 namespace ApexMapper.App.ViewModels;
 
+/// <summary>The two lines on Home and the existing log entry, kept separate so window edits leave diagnostics unchanged.</summary>
+public sealed record StatusWarning(string Title, string Detail, string Log, string? Hint = null);
+
 public sealed record MappingTiming(string Median, string Percentile99, string? ControllerRate);
 
 /// <summary>The colour of the dot beside the session state.</summary>
@@ -104,8 +107,7 @@ public sealed class StatusViewModel : ObservableObject
         SessionState.Starting => "Starting",
         SessionState.Running when !_status.GameRunning => "Mapping, waiting for the game",
         // The app leaves such a game alone even in front, so waiting would not help. The warning says what will.
-        SessionState.Running when _gameElevation == Elevation.Elevated => "Mapping, but the game runs as administrator",
-        SessionState.Running when _gameElevation == Elevation.Unknown => "Mapping, but the game may run as administrator",
+        SessionState.Running when _gameElevation != Elevation.Visible => "Mapping blocked",
         // The controller moves only while the game is in front.
         SessionState.Running when !_status.GameHasFocus => "Mapping, game in background",
         SessionState.Running => "Mapping",
@@ -139,29 +141,30 @@ public sealed class StatusViewModel : ObservableObject
         {
             if (_status.State == SessionState.Paused)
             {
-                return "Plug the same keyboard back in and mapping picks up again.";
+                return "Reconnect the same keyboard to resume mapping.";
             }
             if (_status.State == SessionState.Running && !_status.GameRunning)
             {
-                return "Launch the game. The controller starts moving once it is in front.";
+                return "Launch your game and keep it in front.";
             }
             // Where someone lands after switching away from a game that missed the controller.
             if (_status.State == SessionState.Running && _status.GameRunning && !_status.GameHasFocus && _gameElevation == Elevation.Visible)
             {
-                return "Switch to the game. If it does not see the controller, press Stop, close the game, press Start, then open the game again.";
+                return "Switch to your game.\nNo controller? Stop, close the game, then Start and relaunch.";
             }
             if (_status.State != SessionState.Idle || _status.RestartRequired)
             {
                 return null;
             }
             var failure = _startFailure ?? (_status.LastEnd is { Reason: not EndReason.UserStop } end ? end.Message : null);
-            var reason = failure is not null ? (CanStart ? failure : WithoutRetry(failure))
-                : CanStart ? "Press Start, then launch or switch to the game."
+            if (CanStart && _workspace.ProfileUnsaved)
+            {
+                const string unsaved = "Start uses saved bindings. Save changes in Edit profiles first.";
+                return failure is null ? unsaved : $"{failure}\n{unsaved}";
+            }
+            return failure is not null ? (CanStart ? failure : WithoutRetry(failure))
+                : CanStart ? "Start, then switch to your game."
                 : null;
-            // Start compiles the saved profile, not the editor's.
-            return CanStart && _workspace.ProfileUnsaved
-                ? $"{reason} Start uses your saved bindings. To use your changes, save them in Edit profiles.".TrimStart()
-                : reason;
         }
     }
 
@@ -210,7 +213,7 @@ public sealed class StatusViewModel : ObservableObject
     }
 
     /// <summary>Changed in place, so a warning that stays keeps its live region and is not read out again.</summary>
-    public ObservableCollection<string> Warnings { get; } = [];
+    public ObservableCollection<StatusWarning> Warnings { get; } = [];
 
     /// <summary>What the app handled itself or that works as designed, so nothing needs doing. Changed in place like the warnings.</summary>
     public ObservableCollection<string> Notes { get; } = [];
@@ -257,7 +260,7 @@ public sealed class StatusViewModel : ObservableObject
         catch (Exception e)
         {
             // The session unwinds a failed start itself; the card must not stay on Starting.
-            _startFailure = "Mapping could not start because of an unexpected error. Press Start to try again.";
+            _startFailure = "Unexpected error. Press Start to retry.";
             _services.Log("Start failed: " + e);
         }
         OnSessionState();
@@ -374,7 +377,7 @@ public sealed class StatusViewModel : ObservableObject
         BlockedByDriver = fix == Fix.Driver;
         BlockedByKeyboard = fix == Fix.Keyboard;
         var (warnings, notes) = FindWarnings();
-        var lines = warnings.Concat(notes).Select(warning => "Warning: " + warning);
+        var lines = warnings.Select(w => w.Log).Concat(notes.Select(n => n.Log)).Select(message => "Warning: " + message);
         if (IsMapping && _status.SensorProblem is { } problem)
         {
             lines = lines.Append("Sensor fault: " + problem);
@@ -388,12 +391,13 @@ public sealed class StatusViewModel : ObservableObject
         {
             warnings.Add(gameWarning);
         }
+        var noteTexts = notes.Select(n => n.Text).ToList();
         if (_game.Hint is { } hint)
         {
-            notes.Add(hint);
+            noteTexts.Add(hint);
         }
         Sync(Warnings, warnings);
-        Sync(Notes, notes);
+        Sync(Notes, noteTexts);
         foreach (var name in new[] { nameof(StateText), nameof(Tone), nameof(IsMapping), nameof(Reason), nameof(CanStart), nameof(CanStop), nameof(RestartRequired) })
         {
             Raise(name);
@@ -436,43 +440,43 @@ public sealed class StatusViewModel : ObservableObject
     {
         if (_status.RestartRequired)
         {
-            var message = SessionEnd.For(EndReason.RestartRequired).Message;
-            return (_workspace.ProfileUnsaved ? message + " Save or discard your profile changes in Edit profiles first." : message, "Restart needed", Fix.None);
+            const string message = "Restart to remove the last virtual controller.";
+            return (_workspace.ProfileUnsaved ? message + " Save or discard changes in Edit profiles first." : message, "Restart needed", Fix.None);
         }
         switch (_workspace.Driver)
         {
             case DriverState.Missing:
-                return ($"Install the ViGEmBus controller driver first. Get version {SetupViewModel.DriverVersion} from its release page, run the installer, then come back to this window.", "Controller driver not installed", Fix.Driver);
+                return ($"Install ViGEmBus {SetupViewModel.DriverVersion} from its official releases page.", "Controller driver not installed", Fix.Driver);
             case DriverState.NotStarted:
-                return (SessionEnd.For(EndReason.DriverNotStarted).Message, "Controller driver not running", Fix.None);
+                return ("Restart your PC to start ViGEmBus.", "Controller driver not running", Fix.None);
         }
         if (_workspace.Board is not { } board)
         {
-            return _workspace.ReadingFirmware ? ("Reading the keyboard's firmware.", "Reading the keyboard", Fix.None)
-                : _services.Keyboards.Current.Any(k => k.Known) ? ("Choose your keyboard.", "Choose your keyboard", Fix.Keyboard)
-                : ("Plug in your Apex Pro keyboard.", "Keyboard not plugged in", Fix.None);
+            return _workspace.ReadingFirmware ? ("Waiting for the firmware version.", "Reading the keyboard", Fix.None)
+                : _services.Keyboards.Current.Any(k => k.Known) ? ("Select the Apex Pro you want to use.", "Choose your keyboard", Fix.Keyboard)
+                : ("Plug in your Apex Pro.", "Keyboard not plugged in", Fix.None);
         }
         if (board.Firmware.Version is null)
         {
-            return ("The keyboard's firmware could not be read. " + board.Firmware.Problem + " Unplug the keyboard and plug it back in to try again.", "Keyboard firmware not read", Fix.None);
+            return ($"{board.Firmware.Problem} Reconnect the keyboard to retry.".TrimStart(), "Keyboard firmware not read", Fix.None);
         }
         if (board.Unsupported)
         {
             return _services.Keyboards.Current.Count(k => k.Known) > 1
-                ? ("The app cannot read this keyboard's sensors. Choose another keyboard on the Keyboard page.", "Keyboard not supported", Fix.Keyboard)
-                : ("The app cannot read this keyboard's sensors. Plug in an Apex Pro the app supports.", "Keyboard not supported", Fix.None);
+                ? ("Choose another keyboard with readable sensors.", "Keyboard not supported", Fix.Keyboard)
+                : ("Plug in a supported Apex Pro.", "Keyboard not supported", Fix.None);
         }
         if (!board.CanReadSensors)
         {
-            return ("Check its sensors first, under Try this keyboard on the Keyboard page.", "Keyboard not tested yet", Fix.Keyboard);
+            return ("Run the sensor check under Try this keyboard.", "Keyboard not tested yet", Fix.Keyboard);
         }
         if (_workspace.GamePath is null)
         {
-            return ("Launch your game, then choose its window under Game.", "Choose your game", Fix.None);
+            return ("Launch your game and select its window below.", "Choose your game", Fix.None);
         }
         if (_workspace.ActiveProfile is null)
         {
-            return ("Choose a different profile under Profile.", "Profile could not be loaded", Fix.None);
+            return ("Choose another profile.", "Profile could not be loaded", Fix.None);
         }
         if (Compile(out var uncalibrated) is null)
         {
@@ -490,7 +494,7 @@ public sealed class StatusViewModel : ObservableObject
             : null;
     }
 
-    private static void Sync(ObservableCollection<string> shown, List<string> next)
+    private static void Sync<T>(ObservableCollection<T> shown, List<T> next)
     {
         for (var i = shown.Count - 1; i >= 0; i--)
         {
@@ -513,58 +517,69 @@ public sealed class StatusViewModel : ObservableObject
         }
     }
 
-    private (List<string> Warnings, List<string> Notes) FindWarnings()
+    private (List<StatusWarning> Warnings, List<(string Text, string Log)> Notes) FindWarnings()
     {
-        var warnings = new List<string>();
-        var notes = new List<string>();
+        var warnings = new List<StatusWarning>();
+        var notes = new List<(string Text, string Log)>();
         var status = _status;
         if (IsMapping)
         {
             if (status.FallbackKeys > 0)
             {
                 var one = status.FallbackKeys == 1;
-                warnings.Add($"{status.FallbackKeys} analog {(one ? "key is" : "keys are")} working as {(one ? "an on/off key" : "on/off keys")} because {(one ? "its" : "their")} readings are late or missing. " +
-                    $"{(one ? "It turns" : "They turn")} analog again when the readings return. If this lasts, stop mapping, then unplug the keyboard and plug it back in.");
+                warnings.Add(new($"{status.FallbackKeys} {(one ? "key" : "keys")} fell back to on/off",
+                    "Readings are late or missing. If this lasts, stop mapping and reconnect the keyboard.",
+                    $"{status.FallbackKeys} analog {(one ? "key is" : "keys are")} working as {(one ? "an on/off key" : "on/off keys")} because {(one ? "its" : "their")} readings are late or missing. " +
+                    $"{(one ? "It turns" : "They turn")} analog again when the readings return. If this lasts, stop mapping, then unplug the keyboard and plug it back in.",
+                    "Analog control resumes when readings return."));
             }
             if (_stuckAtLimit.Count > 0)
             {
                 var names = Wording.List([.. _stuckAtLimit.Select(_services.KeyName)]);
                 var one = _stuckAtLimit.Count == 1;
-                warnings.Add($"{names} {(one ? "presses" : "press")} deeper than when {(one ? "it was" : "they were")} calibrated, so {(one ? "it reaches" : "they reach")} full output early. " +
-                    $"Stop mapping and calibrate {names} again.");
+                warnings.Add(new($"{names} {(one ? "reaches" : "reach")} full output early",
+                    $"Key travel exceeds calibration. Stop mapping and recalibrate {names}.",
+                    $"{names} {(one ? "presses" : "press")} deeper than when {(one ? "it was" : "they were")} calibrated, so {(one ? "it reaches" : "they reach")} full output early. " +
+                    $"Stop mapping and calibrate {names} again."));
             }
-            if (Wording.RunAsAdministrator(_gameElevation, "the game") is { } elevation)
+            if (Wording.RunAsAdministrator(_gameElevation, "The game") is { } elevation)
             {
                 warnings.Add(elevation);
             }
             if (status.KeysAwaitingRelease)
             {
-                notes.Add("A key that was already down stays off until you release it once.");
+                notes.Add(("Release held keys to enable them.", "A key that was already down stays off until you release it once."));
             }
             if (status.HookReinstalls > 0)
             {
-                notes.Add(status.HookReinstalls == 1
-                    ? "Windows turned off key blocking once, and the app turned it back on."
-                    : $"Windows turned off key blocking {status.HookReinstalls} times, and the app turned it back on each time.");
+                notes.Add((status.HookReinstalls == 1
+                    ? "Windows disabled key blocking once. It's back on."
+                    : $"Windows disabled key blocking {status.HookReinstalls} times. It's back on.",
+                    status.HookReinstalls == 1
+                        ? "Windows turned off key blocking once, and the app turned it back on."
+                        : $"Windows turned off key blocking {status.HookReinstalls} times, and the app turned it back on each time."));
             }
             if (_otherKeyboardSeen)
             {
-                notes.Add("A mapped key was pressed on another keyboard. While mapping, mapped keys are blocked on every keyboard, not just the Apex Pro.");
+                notes.Add(("A mapped key came from another keyboard. Mapping blocks these keys on every keyboard.",
+                    "A mapped key was pressed on another keyboard. While mapping, mapped keys are blocked on every keyboard, not just the Apex Pro."));
             }
         }
         else if (_recalibrate.Count > 0)
         {
             var names = Wording.List([.. _recalibrate.Keys.Select(_services.KeyName)]);
             var one = _recalibrate.Count == 1;
-            warnings.Add($"While mapping, {names} pressed deeper than when {(one ? "it was" : "they were")} calibrated. Calibrate {names} again.");
+            warnings.Add(new($"{names} exceeded the calibrated depth", $"Calibrate {names} again.",
+                $"While mapping, {names} pressed deeper than when {(one ? "it was" : "they were")} calibrated. Calibrate {names} again."));
         }
         if (_workspace.Board is { Verified: false, CanReadSensors: true } board)
         {
-            warnings.Add($"The {board.Info.Name} is not on the tested list yet. If mapping acts oddly, stop it and report it on GitHub.");
+            warnings.Add(new($"{board.Info.Name} is untested", "If mapping acts oddly, stop and report it on GitHub.",
+                $"The {board.Info.Name} is not on the tested list yet. If mapping acts oddly, stop it and report it on GitHub."));
         }
         if (_workspace.SettingsProblem is { } settings)
         {
-            warnings.Add(settings);
+            warnings.Add(new("Settings problem", settings, settings));
         }
         return (warnings, notes);
     }

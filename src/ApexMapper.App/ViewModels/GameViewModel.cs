@@ -86,24 +86,24 @@ public sealed class GameViewModel : ObservableObject
         var game => game.Title + ", not running",
     };
 
-    /// <summary>The Game row's line: how to choose one, what the game is for, or why the list is off while mapping.</summary>
-    public string RowText => !CanChoose ? "Stop mapping to choose a different game"
-        : _selected is null ? "Launch your game, then choose its window from the list"
-        : "Mapping works while this game is in front";
+    /// <summary>How to choose a game or unlock the list.</summary>
+    public string? RowText => !CanChoose ? "Stop mapping to change games."
+        : _selected is null ? "Game missing? Launch it and refresh."
+        : null;
 
     /// <summary>
     /// For a game in a Steam library, turning off Steam Input, since Steam can hide or remap
     /// the controller. The row's own line says how to choose a game.
     /// </summary>
     public string? Hint => _selected is { } game && game.ImagePath.Contains(@"\steamapps\", StringComparison.OrdinalIgnoreCase)
-        ? "This game runs through Steam. Turn off Steam Input for it in Steam, or Steam may hide or remap the controller."
+        ? "Turn off Steam Input for this game. Steam may hide or remap the controller."
         : null;
 
     /// <summary>
     /// The hook cannot see an elevated game's input unless the mapper is elevated too (B10).
     /// Before Start only: while mapping, the status card says so from the session's own reading.
     /// </summary>
-    public string? Warning => _selected is { } game && CanChoose ? Wording.RunAsAdministrator(game.Elevation, game.Title) : null;
+    public StatusWarning? Warning => _selected is { } game && CanChoose ? Wording.RunAsAdministrator(game.Elevation, game.Title) : null;
 
     public Command Refresh { get; }
 

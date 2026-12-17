@@ -167,7 +167,7 @@ public sealed class ProfileViewModelTests : IDisposable
         _h.Workspace.RunningProfileText = ProfileJson.Serialize(_h.Workspace.ActiveProfile!);
         _h.Workspace.Session = SessionState.Running;
         profile.Name = "Forza edited!";
-        Assert.Equal("Saving stops mapping. Press Start on Home to resume. To switch profiles, stop and save or discard.", profile.ToolbarHint);
+        Assert.Equal("Saving stops mapping. Press Start on Home to resume.", profile.ToolbarHint);
         // Putting the running settings back means the save leaves mapping alone.
         profile.Name = "Forza";
         Assert.Equal(profile.SwitchHint, profile.ToolbarHint);
@@ -195,8 +195,8 @@ public sealed class ProfileViewModelTests : IDisposable
         w.Deadzone = 0.5;
         w.Saturation = 0.4;
         await profile.SaveAsync();
-        Assert.Equal("W: The dead zone has to end before full output.", profile.Message);
-        Assert.Equal("The dead zone has to end before full output.", w.DeadzoneProblem);
+        Assert.Equal("W: End the dead zone before full output.", profile.Message);
+        Assert.Equal("End the dead zone before full output.", w.DeadzoneProblem);
 
         profile.Name = " ";
         Assert.Equal("Enter a profile name.", profile.Message);
@@ -205,7 +205,7 @@ public sealed class ProfileViewModelTests : IDisposable
         w.Saturation = 1;
         w.Target = RowOf(profile, DefaultProfiles.Key.S).Target;
         await profile.SaveAsync();
-        Assert.Equal("Left trigger is used by \"W\" and \"S\". Choose another for one of them.", profile.Message);
+        Assert.Equal("Left trigger is bound to \"W\" and \"S\". Change one binding.", profile.Message);
         Assert.True(profile.IsDirty);
 
         // Fixing the edits clears the error.
@@ -228,31 +228,31 @@ public sealed class ProfileViewModelTests : IDisposable
 
         profile.Tick();
         Assert.Null(profile.Marker);
-        Assert.Equal("Waiting for the keyboard's readings.", profile.PreviewNote);
+        Assert.Equal("Waiting for sensor readings.", profile.PreviewNote);
         var tkl = _h.Workspace.Board;
         _h.Workspace.Board = null;
         profile.Tick();
-        Assert.Equal("Plug in your Apex Pro and choose it on the Keyboard page to see where the key is on the curve.", profile.PreviewNote);
+        Assert.Equal("Connect and select your Apex Pro for live readings.", profile.PreviewNote);
         _h.Workspace.Board = tkl;
 
         _h.Sensor.Reading = AppHarness.Holding(16, 2375);
         profile.Tick();
         Assert.Null(profile.Marker);
-        Assert.Equal(("W: 2375 counts.", "Calibrate W to see its depth here."), (profile.PreviewText, profile.PreviewNote));
+        Assert.Equal(("W: 2375 counts.", "Calibrate W to see key depth."), (profile.PreviewText, profile.PreviewNote));
         // An edit leaves the note in place rather than blanking it until the next reading.
         profile.SelectedRow.Deadzone = 0.05;
-        Assert.Equal("Calibrate W to see its depth here.", profile.PreviewNote);
+        Assert.Equal("Calibrate W to see key depth.", profile.PreviewNote);
         profile.SelectedRow.Deadzone = 0;
 
         // A stick names both keys.
         profile.SelectedRow = profile.Rows.First(r => r.Target == PadTarget.LeftStickX);
         profile.SelectedRow.Preset = ResponsePreset.Custom;
         profile.Tick();
-        Assert.Equal("Calibrate A and D to see their depth here.", profile.PreviewNote);
+        Assert.Equal("Calibrate A and D to see key depth.", profile.PreviewNote);
         profile.SelectedRow = profile.Rows.First(r => r.Target == PadTarget.RightStickX);
         profile.SelectedRow.Preset = ResponsePreset.Custom;
         profile.Tick();
-        Assert.Equal("Left and Right have no sensors, so they are on or off.", profile.PreviewNote);
+        Assert.Equal("Left and Right have no sensors. Both work as on/off keys.", profile.PreviewNote);
         profile.SelectedRow = RowOf(profile, DefaultProfiles.Key.W);
         profile.SelectedRow.Preset = ResponsePreset.Custom;
 
@@ -272,7 +272,7 @@ public sealed class ProfileViewModelTests : IDisposable
         _h.Workspace.Session = SessionState.Starting;
         Assert.False(_h.Sensor.Wanted);
         Assert.Null(profile.Marker);
-        Assert.Equal("Stop mapping to see where the key is on the curve.", profile.PreviewNote);
+        Assert.Equal("Stop mapping for live readings.", profile.PreviewNote);
         Assert.Null(profile.PreviewText);
 
         _h.Workspace.Session = SessionState.Idle;
@@ -293,7 +293,7 @@ public sealed class ProfileViewModelTests : IDisposable
         Assert.True(profile.Save.CanExecute(null));
         Assert.False(profile.CanSwitch);
         // The buttons an edit turns off say why.
-        Assert.Equal(("Save or discard your changes to start a new profile", "Save or discard your changes to reset the bindings"), (profile.NewHint, profile.ResetHint));
+        Assert.Equal(("Save or discard your changes to create a profile", "Save or discard your changes to reset bindings"), (profile.NewHint, profile.ResetHint));
         Assert.Equal(ResponsePreset.Custom, w.Preset);
 
         w.Preset = ResponsePreset.Default;
@@ -362,9 +362,9 @@ public sealed class ProfileViewModelTests : IDisposable
     {
         var profile = Create();
         profile.AddAxis.Execute(null);
-        Assert.Equal("New binding: Left stick Y. Press the key for down. Esc cancels.", profile.Prompt);
+        Assert.Equal("Left stick Y. Press the key for down. Esc cancels.", profile.Prompt);
         profile.OnKey(Down(J));
-        Assert.Equal("Now press the key for up. Esc cancels.", profile.Prompt);
+        Assert.Equal("Press the key for up. Esc cancels.", profile.Prompt);
         profile.OnKey(Down(DefaultProfiles.Key.W));
         Assert.Equal("W is already bound to Right trigger. Press the key for up. Esc cancels.", profile.Prompt);
         profile.CancelCapture.Execute(null);
@@ -393,7 +393,7 @@ public sealed class ProfileViewModelTests : IDisposable
         profile.OnKey(Down(J));
         profile.OnKey(Down(K));
         Assert.False(profile.AddAxis.CanExecute(null));
-        Assert.Equal("Every stick direction has a binding. Open one to change its keys.", profile.AddAxisHint);
+        Assert.Equal("All stick directions are bound. Select one to reassign it.", profile.AddAxisHint);
     }
 
     [Fact]
@@ -524,7 +524,7 @@ public sealed class ProfileViewModelTests : IDisposable
         Assert.Equal("profile-2", profile.Selected!.Id);
         Assert.False(profile.CanSwitch);
         Assert.False(profile.New.CanExecute(null));
-        Assert.Equal("Stop mapping to start a new profile", profile.NewHint);
+        Assert.Equal("Stop mapping to create a profile", profile.NewHint);
     }
 
     [Fact]

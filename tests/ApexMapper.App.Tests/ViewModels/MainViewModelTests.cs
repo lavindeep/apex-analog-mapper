@@ -80,14 +80,14 @@ public sealed class MainViewModelTests : IDisposable
         main.GoHome.Execute(null);
 
         Assert.False(main.Keyboard.IsChecking);
-        Assert.Equal("The check stopped when you left the Keyboard page. Run it again.", main.Keyboard.CheckText);
+        Assert.Equal("Leaving Keyboard stopped the check. Try again.", main.Keyboard.CheckText);
 
         main.Page = Page.Keyboard;
         main.Keyboard.Check.Execute(null);
         main.OnDeactivated();
 
         Assert.False(main.Keyboard.IsChecking);
-        Assert.Equal("The check stopped when you switched to another window. Run it again.", main.Keyboard.CheckText);
+        Assert.Equal("Switching windows stopped the check. Try again.", main.Keyboard.CheckText);
     }
 
     [Fact]

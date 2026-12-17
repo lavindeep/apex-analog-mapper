@@ -97,20 +97,24 @@ public sealed class UpdatesViewModel : ObservableObject
 
     public string? Text => _problem ?? _step switch
     {
-        Step.Checking => "Looking for a newer version.",
-        Step.Downloading => $"Downloading version {_found}: {_percent}%.",
-        Step.Ready => $"Version {_found} is downloaded. "
-            + (_workspace.SessionActive ? (_workspace.ProfileUnsaved ? "Stop mapping and save or discard your profile changes, then press" : "Stop mapping, then press")
-                : _workspace.ProfileUnsaved ? "Save or discard your profile changes, then press" : "Press")
-            + " Restart and update to install it now, or it installs the next time the app starts.",
+        Step.Checking => "Checking for updates.",
+        Step.Downloading => $"Downloading {_found} ({_percent}%).",
+        Step.Ready => $"Version {_found} installs on restart." + (_workspace.SessionActive, _workspace.ProfileUnsaved) switch
+        {
+            (true, true) => "\nStop mapping and save or discard changes before restarting.",
+            (true, false) => "\nStop mapping before restarting.",
+            (false, true) => "\nSave or discard changes before restarting.",
+            _ => "",
+        },
         Step.Installing => $"Closing to install version {_found}.",
-        _ when _ciBuild => "This is a test build from CI, so it does not look for updates.",
-        _ when !_services.Updates.Installed => "This copy was not installed with the setup program, so it cannot update itself. To get updates, download and run ApexAnalogMapper-win-Setup.exe from the releases page.",
-        _ when _found is not null && _downloadFailed => "The download failed." + (_workspace.SessionActive ? " Stop mapping, then press Update to try again."
-            : " Press Update to try again."),
-        _ when _found is not null => $"Version {_found} is available." + (_workspace.SessionActive ? " Stop mapping to update."
-            : " Update downloads it, and it installs when you restart the app."),
-        _ when _checked => "This is the newest version.",
+        _ when _ciBuild => "CI builds skip updates.",
+        _ when !_services.Updates.Installed => "To get updates, install ApexAnalogMapper-win-Setup.exe from GitHub releases.",
+        _ when _found is not null && _downloadFailed => _workspace.SessionActive
+            ? "Download failed. Stop mapping, then press Update to retry."
+            : "Download failed. Press Update to retry.",
+        _ when _found is not null => $"Version {_found} available." + (_workspace.SessionActive ? " Stop mapping to update."
+            : " Download now and install on restart."),
+        _ when _checked => "Up to date.",
         _ => null,
     };
 
@@ -223,7 +227,7 @@ public sealed class UpdatesViewModel : ObservableObject
             _services.Log("Update check failed: " + e.Message);
             if (byUser)
             {
-                _problem = "Could not reach GitHub to look for a newer version. Check the connection and press Check for updates again.";
+                _problem = "Can't reach GitHub. Check your connection and try again.";
             }
         }
         Move(Step.Idle);
@@ -240,7 +244,7 @@ public sealed class UpdatesViewModel : ObservableObject
             _found = Newer(await _services.Updates.DownloadAsync(OfferPrereleases, OnProgress));
             if (_found is null)
             {
-                _problem = "That version is no longer available. This is the newest version.";
+                _problem = "Update withdrawn. You're up to date.";
             }
             Move(_found is null ? Step.Idle : Step.Ready);
         }
@@ -274,7 +278,7 @@ public sealed class UpdatesViewModel : ObservableObject
         catch (Exception e)
         {
             _services.Log("Starting the updater failed: " + e);
-            _problem = "The update could not start. Close the app and open it again to install it. The log says why it failed.";
+            _problem = "Update failed. Reopen Apex Analog Mapper to install it. Check the log for details.";
             Raise(nameof(Text));
             Raise(nameof(Spoken));
             return;

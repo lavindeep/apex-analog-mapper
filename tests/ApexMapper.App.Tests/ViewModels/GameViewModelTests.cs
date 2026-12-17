@@ -42,18 +42,18 @@ public sealed class GameViewModelTests : IDisposable
         _h.Windows = [new GameWindow("Forza Horizon 6", Steam, Elevation.Visible)];
 
         Assert.Null(Create(AppHarness.Game).Hint);
-        Assert.Equal("This game runs through Steam. Turn off Steam Input for it in Steam, or Steam may hide or remap the controller.", Create(Steam).Hint);
+        Assert.Equal("Turn off Steam Input for this game. Steam may hide or remap the controller.", Create(Steam).Hint);
     }
 
     [Fact]
     public void While_mapping_the_game_row_says_how_to_choose_another()
     {
         var game = Create(AppHarness.Game);
-        Assert.Equal("Mapping works while this game is in front", game.RowText);
+        Assert.Null(game.RowText);
 
         _h.Workspace.Session = SessionState.Running;
         Assert.False(game.CanChoose);
-        Assert.Equal("Stop mapping to choose a different game", game.RowText);
+        Assert.Equal("Stop mapping to change games.", game.RowText);
         Assert.False(game.Refresh.CanExecute(null));
     }
 
@@ -68,14 +68,14 @@ public sealed class GameViewModelTests : IDisposable
         var game = Create(null);
         Assert.Null(game.Selected);
         Assert.Null(game.Hint);
-        Assert.Equal("Launch your game, then choose its window from the list", game.RowText);
+        Assert.Equal("Game missing? Launch it and refresh.", game.RowText);
 
         game.Selected = game.Games[0];
 
         Assert.Equal(AppHarness.Game, _h.Workspace.GamePath);
         Assert.Equal(AppHarness.Game, _h.SavedSettings.GamePath);
         Assert.Equal("Forza Horizon 6", game.Summary);
-        Assert.StartsWith("Because Forza Horizon 6 runs as administrator and this app does not, this app leaves it alone.", game.Warning);
+        Assert.Equal("Forza Horizon 6 runs as administrator", game.Warning?.Title);
 
         game.Selected = game.Games[1];
         Assert.Null(game.Warning);

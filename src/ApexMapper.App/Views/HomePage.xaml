@@ -75,9 +75,10 @@
                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                           Visibility="{Binding Selected, Converter={StaticResource ShowWhenAbsent}}" />
             <ui:Button Grid.Column="1" Style="{StaticResource SecondaryButton}" MinWidth="80" Margin="{StaticResource BesideField}" Content="Refresh"
-                       ToolTip="Look for games again" Command="{Binding Refresh}" AutomationProperties.Name="Look for games again" />
+                       ToolTip="Refresh game list" Command="{Binding Refresh}" AutomationProperties.Name="Refresh game list" />
           </Grid>
-          <ui:TextBlock Style="{StaticResource Caption}" Margin="{StaticResource AboveCaption}" Text="{Binding RowText}" views:Live.Text="{Binding RowText}" />
+          <ui:TextBlock Style="{StaticResource Caption}" Margin="{StaticResource AboveCaption}" Text="{Binding RowText}" views:Live.Text="{Binding RowText}"
+                        Visibility="{Binding RowText, Converter={StaticResource ShowWhenPresent}}" />
         </StackPanel>
 
         <StackPanel Grid.Column="2">
@@ -97,8 +98,6 @@
             </ComboBox>
             <ui:Button Grid.Column="1" Margin="{StaticResource BesideField}" Style="{StaticResource SecondaryButton}" Content="Edit profiles" Command="{Binding OpenProfile}" />
           </Grid>
-          <ui:TextBlock Style="{StaticResource Caption}" Margin="{StaticResource AboveCaption}" Text="Key bindings and response curves"
-                        Visibility="{Binding Profile.SwitchHint, Converter={StaticResource ShowWhenAbsent}}" />
           <ui:TextBlock Style="{StaticResource Caption}" Margin="{StaticResource AboveCaption}" Text="{Binding Profile.SwitchHint}" views:Live.Text="{Binding Profile.SwitchHint}"
                         Visibility="{Binding Profile.SwitchHint, Converter={StaticResource ShowWhenPresent}}" />
         </StackPanel>

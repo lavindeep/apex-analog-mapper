@@ -32,19 +32,19 @@ public sealed class SetupViewModel : ObservableObject
 
     public string DriverText => _driver switch
     {
-        DriverState.Running => "ViGEmBus is installed and running.",
-        DriverState.NotStarted => "ViGEmBus is installed but not running. Restart the PC to start it.",
-        DriverState.Missing => $"ViGEmBus is not installed. The app needs it to create the virtual controller. Run the {DriverVersion} installer from its release page, then come back to this window.",
-        _ => "Windows would not say whether ViGEmBus is installed. Start will find out.",
+        DriverState.Running => "ViGEmBus is running.",
+        DriverState.NotStarted => "ViGEmBus is installed. Restart your PC to start it.",
+        DriverState.Missing => $"ViGEmBus is missing. Install version {DriverVersion}.",
+        _ => "ViGEmBus status unknown. Press Start to check.",
     };
 
     public bool DriverMissing => _driver == DriverState.Missing;
 
     public string Summary => _driver switch
     {
-        DriverState.Missing => "The controller driver is not installed",
-        DriverState.NotStarted => "The controller driver is not running yet",
-        _ => "Controller driver, Steam, updates, and where the app keeps its files",
+        DriverState.Missing => "Settings. Controller driver missing.",
+        DriverState.NotStarted => "Settings. Controller driver stopped.",
+        _ => "Settings",
     };
 
     public UpdatesViewModel Updates { get; }

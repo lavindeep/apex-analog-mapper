@@ -46,12 +46,12 @@
           <Border Style="{StaticResource Divider}" />
           <DockPanel Style="{StaticResource Row}">
             <ui:ToggleSwitch DockPanel.Dock="Right" Margin="16,0,0,0" Height="{StaticResource ControlHeight}"
-                             IsChecked="{Binding CheckOnLaunch}" AutomationProperties.Name="Look for updates when the app starts"
+                             IsChecked="{Binding CheckOnLaunch}" AutomationProperties.Name="Check for updates on startup"
                              AutomationProperties.HelpText="{Binding Text, ElementName=LaunchText}" />
             <StackPanel VerticalAlignment="Center">
-              <ui:TextBlock Style="{StaticResource RowTitle}" Text="Look for updates when the app starts" />
+              <ui:TextBlock Style="{StaticResource RowTitle}" Text="Check for updates on startup" />
               <ui:TextBlock Style="{StaticResource Caption}" x:Name="LaunchText"
-                            Text="The app checks GitHub at most once every six hours. Press Update to download a release." />
+                            Text="Checks GitHub at most once every six hours." />
             </StackPanel>
           </DockPanel>
         </StackPanel>
@@ -59,12 +59,12 @@
           <Border Style="{StaticResource Divider}" />
           <DockPanel Style="{StaticResource Row}">
             <ui:ToggleSwitch DockPanel.Dock="Right" Margin="16,0,0,0" Height="{StaticResource ControlHeight}"
-                             IsChecked="{Binding Prereleases}" AutomationProperties.Name="Offer test versions too"
+                             IsChecked="{Binding Prereleases}" AutomationProperties.Name="Include test versions"
                              AutomationProperties.HelpText="{Binding Text, ElementName=TestVersionsText}" />
             <StackPanel VerticalAlignment="Center">
-              <ui:TextBlock Style="{StaticResource RowTitle}" Text="Offer test versions too" />
+              <ui:TextBlock Style="{StaticResource RowTitle}" Text="Include test versions" />
               <ui:TextBlock Style="{StaticResource Caption}" x:Name="TestVersionsText"
-                            Text="Test versions may have more bugs. Changing this setting checks for updates now." />
+                            Text="Expect more bugs. Changing this checks for updates now." />
             </StackPanel>
           </DockPanel>
         </StackPanel>
@@ -79,7 +79,7 @@
           <StackPanel VerticalAlignment="Center">
             <ui:TextBlock Style="{StaticResource RowTitle}" Text="Data folder" />
             <ui:TextBlock Style="{StaticResource Caption}"
-                          Text="Profiles, calibration, settings and the log stay here after you uninstall the app." />
+                          Text="Profiles, calibration, settings and logs stay here after uninstall." />
           </StackPanel>
         </DockPanel>
       </StackPanel>
@@ -89,17 +89,17 @@
       <StackPanel>
         <DockPanel Style="{StaticResource Row}">
           <StackPanel VerticalAlignment="Center">
-            <ui:TextBlock Style="{StaticResource RowTitle}" Text="Turn off Steam Input for Steam games" />
+            <ui:TextBlock Style="{StaticResource RowTitle}" Text="Turn off Steam Input in the game's controller settings" />
             <ui:TextBlock Style="{StaticResource Caption}"
-                          Text="Turn it off in the game's controller settings so Steam can't remap or hide the virtual controller." />
+                          Text="Steam may hide or remap the virtual controller." />
           </StackPanel>
         </DockPanel>
         <Border Style="{StaticResource Divider}" />
         <DockPanel Style="{StaticResource Row}">
           <StackPanel VerticalAlignment="Center">
-            <ui:TextBlock Style="{StaticResource RowTitle}" Text="When to start mapping" />
+            <ui:TextBlock Style="{StaticResource RowTitle}" Text="Start mapping before launching your game" />
             <ui:TextBlock Style="{StaticResource Caption}"
-                          Text="Launch the game once and choose it on Home. After that, press Start before you launch it. Some games only look for controllers at launch. The virtual controller only appears while mapping runs." />
+                          Text="Some games only detect controllers at launch." />
           </StackPanel>
         </DockPanel>
       </StackPanel>

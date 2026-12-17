@@ -34,15 +34,15 @@ capture and the clip need your hands.
 You need the latest release and the keyboard. No code.
 
 1. On the Keyboard page, in step 1 of "Try this keyboard", read the text above
-   **Accept the risk and read the sensors**, then press it. It starts the check in step 2.
+   **Accept the risk and check**, then press it. It starts the check in step 2.
    If you already accepted the risk, press **Check the sensors** in step 2 instead.
-2. When step 2 says "Keep your hands off the keyboard for a moment", let go of it.
+2. When step 2 says "Keep your hands off the keyboard", let go of it.
 3. When it says "Hold W all the way down", hold **W** all the way down. Use W and no other
    key. The tests check that W moved the sensor the app expects for W. The page names the
    key as your layout prints it, such as Z on AZERTY. In this guide, W means that key.
-4. Keep holding W until step 2 says "The sensors respond to key presses." If it says
-   anything else, follow [If the check fails](#if-the-check-fails).
-5. Read which sensor step 2 says moved. If it says "the one the app maps to W", go on.
+4. Keep holding W until step 2 shows a sensor number. If no sensor responds,
+   follow [If the check fails](#if-the-check-fails).
+5. If step 2 says the sensor matches W, go on.
    If it says anything else, run the check again and hold only W. If the same sensor
    moves again, go on anyway. The capture shows where W sits on your model.
 6. In step 3, press **Export a capture** and save the file. Step 3 lists what the file

@@ -63,7 +63,9 @@ checks its signature every time it loads.
 ## Getting started
 
 1. **Keyboard.** Plug in the Apex Pro. If Home doesn't name it under Keyboard, press
-   **Manage** and choose it there.
+   **Manage** and choose it there. If it says **Not tested yet**, read the risk and
+   privacy notes under **Try this keyboard**. If you agree, press **Accept the risk
+   and check**. Keep your hands off the keyboard until it asks you to hold a key.
 2. **Game.** Start the game once, then choose it under Game on Home. The app
    remembers the game by its executable, so a restarted game keeps working.
 3. **Calibrate.** Every key the profile reads for depth needs calibrating once. For
@@ -74,7 +76,7 @@ checks its signature every time it loads.
       keyboard, then hold the key all the way down when the app asks.
    2. With the key up and your hands off the keyboard, press **Set released**.
    3. Hold the key all the way down and press **Set fully pressed** with the mouse.
-      Keep holding until the key says it saved.
+      Hold until the reading is saved. Press **Next key** to continue.
 4. **Start.** Press Start. The app waits for the game to come to the front, then
    blocks W, A, S and D from reaching it as keys and sends them as the controller
    instead.
@@ -155,7 +157,7 @@ If a setup works well for a game, I may ship it with the app as a built-in profi
 ## Updates
 
 The app looks for a newer version on GitHub when it starts, unless it had an answer in
-the last six hours. Turn that off in Settings if you'd rather check by hand.
+the last six hours. To check by hand, turn off **Check for updates on startup** in Settings.
 Nothing downloads until you press Update, and the new version installs when you
 restart the app, never while mapping runs. While you're on a test version like an
 alpha, you're offered the next test version too.
@@ -176,10 +178,11 @@ alpha, you're offered the next test version too.
 - **An untested keyboard's sensor check fails.** Press Export a capture on the Keyboard
   page, then Open a new issue. The issue form opens with the keyboard's model, hardware
   ID, firmware, what the page says, check result and the app version filled in. Choose the
-  connection and attach the file. The Keyboard page lists what the file holds: the app
-  version and the time, the keyboard's model, product ID, firmware and Windows device
-  ID, its report sizes, its answer to the firmware request, the sensor readings from the
-  last check, and any answer the app couldn't read. It holds no record of your typing,
+  connection and attach the file. Expand **What the file includes** before sharing.
+  The file lists the app and file format versions, the time, the keyboard model,
+  product ID, firmware version or read error, Windows container ID and report sizes.
+  It includes the firmware reply if available, sensor readings from the last check
+  and any unreadable sensor reply. It holds no record of your typing,
   but each reading is a single moment and shows which keys were down right then. The
   app writes the file only when you export it and never uploads it. Once it's attached
   to an issue, anyone can read it.

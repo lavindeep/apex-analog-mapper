@@ -179,6 +179,13 @@ public sealed class WindowRenderingTests
                 main.Status.Tick(h.Now + ms);
             }
         }),
+        new("mapping-admin", Ready, async (main, h) =>
+        {
+            await main.Status.StartAsync();
+            h.Session.NextStatus = new SessionStatus(SessionState.Running, null, GameRunning: true, GameHasFocus: true, GameElevation: Elevation.Elevated,
+                FallbackKeys: 0, SensorProblem: null, KeysAwaitingRelease: false, SubmitCount: 0, HookReinstalls: 0, RestartRequired: false);
+            main.Status.Tick(h.Now);
+        }, Narrow: true),
         new("mapping-foreground-narrow", Ready, async (main, h) =>
         {
             await main.Status.StartAsync();
@@ -644,6 +651,14 @@ public sealed class WindowRenderingTests
             Live.PeerFor(e, Live.GetText(e)!) is { } peer ? (peer.GetName(), peer.GetLiveSetting()) : default));
         Assert.True(page != Page.Home || live.Any(e => e.IsVisible && Live.GetText(e) == main.Status.StateText), $"{where}: the state is not live");
         Assert.True(main.Profile.Prompt is null || live.Any(e => e.IsVisible && Live.GetText(e) == main.Profile.Prompt), $"{where}: the capture prompt is not live");
+        if (page == Page.Home)
+        {
+            foreach (var warning in main.Status.Warnings)
+            {
+                Assert.Contains(live, e => e.IsVisible && Live.GetText(e) == warning.Title);
+                Assert.Contains(live, e => e.IsVisible && Live.GetText(e) == warning.Detail);
+            }
+        }
         // A button with no text of its own has a name for a screen reader.
         Assert.All(Descendants<Button>(window).Where(button => button.IsVisible && button.Content is not string), button =>
             Assert.False(string.IsNullOrEmpty(AutomationProperties.GetName(button)), $"{where}: a button has no name"));

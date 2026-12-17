@@ -196,12 +196,12 @@
             <ui:Button Visibility="{Binding IsBusy, Converter={StaticResource ShowWhenAbsent}}" x:Name="Learn" DockPanel.Dock="Right" Margin="12,0,0,0" Style="{StaticResource SecondaryButton}" Content="Find sensor" Command="{Binding Learn}"
                        AutomationProperties.Name="{Binding Name, StringFormat='Find sensor for {0}'}" />
             <ui:TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center"
-                          Text="{Binding Name, StringFormat='Press Find sensor, take your hands off the keyboard, then hold {0} down when asked.'}" />
+                          Text="{Binding Name, StringFormat='Release all keys. Hold {0} when prompted.'}" />
           </DockPanel>
           <DockPanel Margin="0,8,0,0" Visibility="{Binding ShowsSensorHint, Converter={StaticResource ShowWhenTrue}}">
             <ui:Button x:Name="FindAgain" DockPanel.Dock="Right" Style="{StaticResource SubtleButton}" Content="Find sensor" Command="{Binding Learn}"
                        AutomationProperties.Name="{Binding Name, StringFormat='Find sensor for {0}'}" />
-            <ui:TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center" Text="{Binding Name, StringFormat='If the bar stays still when you press {0}, find its sensor again.'}" />
+            <ui:TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center" Text="{Binding Name, StringFormat='Does the bar stay still when you press {0}?'}" />
           </DockPanel>
           <DockPanel Margin="{StaticResource AboveAction}" Visibility="{Binding IsSaved, Converter={StaticResource ShowWhenTrue}}" LastChildFill="False">
             <ui:Button x:Name="Next" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="Next key" AutomationProperties.Name="{Binding NextKey.Name, StringFormat='Calibrate {0}', FallbackValue=Next}"

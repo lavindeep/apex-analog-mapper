@@ -137,11 +137,14 @@
       <ItemsControl ItemsSource="{Binding Warnings}" AutomationProperties.Name="Warnings">
         <ItemsControl.ItemTemplate>
           <DataTemplate>
-            <Border Style="{StaticResource Notice}">
+            <Border Style="{StaticResource Notice}" ToolTip="{Binding Hint}" AutomationProperties.HelpText="{Binding Hint, TargetNullValue=''}">
               <DockPanel>
                 <ui:SymbolIcon Margin="0,0,8,0" VerticalAlignment="Top" Symbol="Warning24" Filled="False"
                                Foreground="{DynamicResource SystemFillColorCautionBrush}" FontSize="16" />
-                <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding}" views:Live.Text="{Binding}" />
+                <StackPanel>
+                  <ui:TextBlock Style="{StaticResource RowTitle}" Text="{Binding Title}" views:Live.Text="{Binding Title}" />
+                  <ui:TextBlock Style="{StaticResource Caption}" Margin="{StaticResource AboveCaption}" Text="{Binding Detail}" views:Live.Text="{Binding Detail}" />
+                </StackPanel>
               </DockPanel>
             </Border>
           </DataTemplate>

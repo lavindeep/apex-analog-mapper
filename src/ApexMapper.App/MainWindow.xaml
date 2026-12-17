@@ -42,18 +42,18 @@
         <RowDefinition Height="Auto" />
         <RowDefinition Height="Auto" />
       </Grid.RowDefinitions>
-      <ui:Button x:Name="BackButton" Style="{StaticResource SubtleButton}" Content="Back" Command="{Binding GoHome}" Margin="0,0,8,0"
+      <ui:Button x:Name="BackButton" Style="{StaticResource NavigationButton}" Icon="{ui:SymbolIcon ArrowLeft24}" Command="{Binding GoHome}" Margin="0,0,8,0"
                  Visibility="{Binding Page, Converter={StaticResource HideOnPage}, ConverterParameter={x:Static vm:Page.Home}}"
-                 ToolTip="Back to Home" AutomationProperties.Name="Back to Home" />
+                 ToolTip="Back to Home" AutomationProperties.Name="Back" />
       <ui:TextBlock Grid.Column="1" Style="{StaticResource PageTitle}" VerticalAlignment="Center" Text="{Binding PageTitle}" views:Live.Text="{Binding PageTitle}" />
-      <ui:Button Grid.Column="2" Style="{StaticResource SubtleButton}" Content="Settings"
+      <ui:Button Grid.Column="2" Style="{StaticResource NavigationButton}" Icon="{ui:SymbolIcon Settings24}" AutomationProperties.Name="Settings"
                  Command="{Binding OpenSettings}" ToolTip="{Binding Setup.Summary}" AutomationProperties.HelpText="{Binding Setup.Summary}"
                  Visibility="{Binding Page, Converter={StaticResource ShowOnPage}, ConverterParameter={x:Static vm:Page.Home}}" />
       <StackPanel Grid.Column="2" Orientation="Horizontal">
         <StackPanel Visibility="{Binding Page, Converter={StaticResource ShowOnPage}, ConverterParameter={x:Static vm:Page.Profile}}">
           <StackPanel Orientation="Horizontal" DataContext="{Binding Profile}" Visibility="{Binding IsDirty, Converter={StaticResource ShowWhenTrue}}"
                       IsVisibleChanged="OnHeaderActionHidden">
-            <ui:Button Style="{StaticResource ToolbarButton}" Content="Discard" Command="{Binding Discard}" ToolTip="Put back the profile as it was last saved" />
+            <ui:Button Style="{StaticResource ToolbarButton}" Content="Discard" Command="{Binding Discard}" ToolTip="Restore the last saved profile" />
             <ui:Button Style="{StaticResource PrimaryButton}" Margin="{StaticResource BesideField}" Icon="{ui:SymbolIcon Save24}" Content="Save" Command="{Binding Save}" />
           </StackPanel>
         </StackPanel>
