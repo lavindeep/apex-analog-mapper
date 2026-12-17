@@ -21,6 +21,18 @@ jobs:
       run:
         shell: pwsh
     steps:
+      - name: Measure Windows runner startup
+        shell: cmd
+        run: |
+          echo %TIME% probe
+          curl.exe -fsSL --max-time 5 --output NUL "%GITHUB_API_URL%/repos/%GITHUB_REPOSITORY%/git/trees/%GITHUB_SHA%"
+          echo %TIME% curl
+          powershell -NoProfile -NonInteractive -Command "Write-Host ((ConvertFrom-Json '{\"check\":1}').check)"
+          echo %TIME% powershell
+          python -c "import urllib.request, json, concurrent.futures; print('Ready')"
+          echo %TIME% python
+          where node
+          echo %TIME% path
       - name: Find a tested build with the same inputs
         id: previous
         if: github.run_attempt == '1'
