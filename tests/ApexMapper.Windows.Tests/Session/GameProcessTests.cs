@@ -23,41 +23,45 @@ public class GameProcessTests
     }
 
     [Fact]
-    public void Exit_is_reported_once_the_last_process_ends()
+    public async Task Exit_is_reported_once_the_last_process_ends()
     {
         using var first = StartChild();
         using var second = StartChild();
         using var game = GameProcess.Watch([(uint)first.Id, (uint)second.Id])!;
-        using var exited = new ManualResetEventSlim(false);
-        game.OnExit(exited.Set);
+        var cancel = TestContext.Current.CancellationToken;
+        var exited = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        game.OnExit(exited.SetResult);
 
         first.Kill();
-        first.WaitForExit(2000);
-        Assert.False(exited.Wait(200, TestContext.Current.CancellationToken), "one of two processes is still running");
+        await first.WaitForExitAsync(cancel);
+        await Task.Delay(200, cancel);
+        Assert.False(exited.Task.IsCompleted, "one of two processes is still running");
 
         second.Kill();
-        Assert.True(exited.Wait(2000, TestContext.Current.CancellationToken));
+        await exited.Task.WaitAsync(TimeSpan.FromSeconds(5), cancel);
     }
 
     [Fact]
-    public void A_game_that_already_exited_reports_at_once_and_a_disposed_watch_reports_nothing()
+    public async Task A_game_that_already_exited_reports_at_once_and_a_disposed_watch_reports_nothing()
     {
         using var child = StartChild();
-        var game = GameProcess.Watch([(uint)child.Id])!;
-        using var exited = new ManualResetEventSlim(false);
+        using var game = GameProcess.Watch([(uint)child.Id])!;
+        var cancel = TestContext.Current.CancellationToken;
+        var exited = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         child.Kill();
-        child.WaitForExit(2000);
+        await child.WaitForExitAsync(cancel);
 
-        game.OnExit(exited.Set);
-        Assert.True(exited.Wait(2000, TestContext.Current.CancellationToken));
-        game.Dispose();
+        game.OnExit(exited.SetResult);
+        await exited.Task.WaitAsync(TimeSpan.FromSeconds(5), cancel);
 
         using var other = StartChild();
         using var watch = GameProcess.Watch([(uint)other.Id])!;
-        using var late = new ManualResetEventSlim(false);
-        watch.OnExit(late.Set);
+        var late = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        watch.OnExit(late.SetResult);
         watch.Dispose();
         other.Kill();
-        Assert.False(late.Wait(300, TestContext.Current.CancellationToken));
+        await other.WaitForExitAsync(cancel);
+        await Task.Delay(300, cancel);
+        Assert.False(late.Task.IsCompleted);
     }
 }

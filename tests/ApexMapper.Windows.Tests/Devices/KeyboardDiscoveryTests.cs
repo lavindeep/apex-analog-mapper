@@ -5,6 +5,16 @@ using Xunit;
 
 namespace ApexMapper.Windows.Tests.Devices;
 
+internal static class KeyboardDiscoveryTestExtensions
+{
+    public static Task NextRefresh(this KeyboardDiscovery discovery)
+    {
+        var refreshed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        discovery.Changed += _ => refreshed.TrySetResult();
+        return refreshed.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+    }
+}
+
 public class KeyboardDiscoveryTests
 {
     private static readonly Guid Tkl = new("27373de1-4206-11f1-b9e4-14ac60fcc13e");
@@ -102,10 +112,11 @@ public class KeyboardDiscoveryTests
         discovery.Watch(first);
         discovery.Watch(second);
         Assert.Equal(2, changed);
+        var refreshed = discovery.NextRefresh();
         second.OnDeviceChanged(1, arrived: true);
         second.OnDeviceChanged(1, arrived: false);
         second.OnDeviceChanged(2, arrived: true);
-        Assert.True(await Task.Run(() => SpinWait.SpinUntil(() => Volatile.Read(ref changed) == 3, KeyboardDiscovery.DebounceMs * 4), TestContext.Current.CancellationToken));
+        await refreshed;
         first.OnDeviceChanged(3, arrived: true);
         await Task.Delay(KeyboardDiscovery.DebounceMs * 2, TestContext.Current.CancellationToken);
 
@@ -115,12 +126,11 @@ public class KeyboardDiscoveryTests
     }
 
     [Fact]
-    public void A_first_listing_that_fails_is_tried_again_without_a_device_event()
+    public async Task A_first_listing_that_fails_is_tried_again_without_a_device_event()
     {
         var fail = true;
         using var discovery = new KeyboardDiscovery(() => Volatile.Read(ref fail) ? throw new IOException("bus reset") : [new KeyboardInfo(Tkl, 0x1614, "Apex Pro TKL", true, true)]);
-        using var published = new ManualResetEventSlim();
-        discovery.Changed += _ => published.Set();
+        var published = discovery.NextRefresh();
         using var pump = new RawInputPump();
 
         discovery.Watch(pump);
@@ -128,7 +138,7 @@ public class KeyboardDiscoveryTests
         Assert.Empty(discovery.Current);
         Assert.Equal("bus reset", discovery.LastError);
         Volatile.Write(ref fail, false);
-        Assert.True(published.Wait(KeyboardDiscovery.DebounceMs * 4, TestContext.Current.CancellationToken));
+        await published;
         Assert.Single(discovery.Current);
     }
 
@@ -157,13 +167,12 @@ public class KeyboardDiscoveryTests
     }
 
     [Fact]
-    public void A_failing_background_refresh_keeps_the_previous_list_reports_why_and_tries_again()
+    public async Task A_failing_background_refresh_keeps_the_previous_list_reports_why_and_tries_again()
     {
         var fail = false;
         using var discovery = new KeyboardDiscovery(() => Volatile.Read(ref fail) ? throw new IOException("bus reset") : [new KeyboardInfo(Tkl, 0x1614, "Apex Pro TKL", true, true)]);
         discovery.Refresh();
-        using var published = new ManualResetEventSlim();
-        discovery.Changed += _ => published.Set();
+        var published = discovery.NextRefresh();
         Volatile.Write(ref fail, true);
 
         discovery.RefreshQuietly();
@@ -173,7 +182,7 @@ public class KeyboardDiscoveryTests
 
         // Nobody asks again: the retry after the debounce publishes, which is what resumes a paused session.
         Volatile.Write(ref fail, false);
-        Assert.True(published.Wait(KeyboardDiscovery.DebounceMs * 4, TestContext.Current.CancellationToken));
+        await published;
         Assert.Null(discovery.LastError);
     }
 

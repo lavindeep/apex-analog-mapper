@@ -42,11 +42,12 @@ public class VirtualPadTests
     [Fact]
     public void Cancelling_a_connect_unplugs_the_pad()
     {
-        var driver = new FakePadDriver { ReadBackOverride = Throttle };
-        using var cancel = new CancellationTokenSource(50);
+        using var cancel = new CancellationTokenSource();
+        var driver = new FakePadDriver { OnSubmit = _ => cancel.Cancel() };
 
         Assert.ThrowsAny<OperationCanceledException>(() => VirtualPad.Connect(() => driver, cancel.Token));
 
+        Assert.Single(driver.Log, "disconnect");
         Assert.False(driver.Connected);
         Assert.True(driver.Disposed);
     }

@@ -165,11 +165,17 @@ internal sealed class FakeForeground(ForegroundFlag flag) : IForegroundSource
 
 internal sealed class FakeGame : IGameProcess
 {
+    private readonly TaskCompletionSource _watched = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private Action? _exited;
 
     public bool Disposed { get; private set; }
+    public Task Watched => _watched.Task;
 
-    public void OnExit(Action exited) => _exited = exited;
+    public void OnExit(Action exited)
+    {
+        _exited = exited;
+        _watched.SetResult();
+    }
 
     public Task ExitAsync() => Task.Run(() => _exited?.Invoke());
 
@@ -196,9 +202,14 @@ internal sealed class FakeRawInput : IRawInputActivity
     private int _time;
     private int _running = 1;
     private readonly TaskCompletionSource _held = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private int _reads;
+    private TaskCompletionSource? _read;
 
-    public int Reads => Volatile.Read(ref _reads);
+    public Task NextRead()
+    {
+        var read = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Volatile.Write(ref _read, read);
+        return read.Task;
+    }
 
     public uint LastEventTime
     {
@@ -208,8 +219,9 @@ internal sealed class FakeRawInput : IRawInputActivity
             {
                 throw new InvalidOperationException("Raw Input read failed.");
             }
+            var read = Interlocked.Exchange(ref _read, null);
             var time = (uint)Volatile.Read(ref _time);
-            Interlocked.Increment(ref _reads);
+            read?.SetResult();
             return time;
         }
         set => Volatile.Write(ref _time, (int)value);
