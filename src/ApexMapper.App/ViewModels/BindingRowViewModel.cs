@@ -166,7 +166,7 @@ public sealed class BindingRowViewModel : ObservableObject
     public PadTarget Target
     {
         get => _target;
-        set => Change(ref _target, value, [nameof(TargetText), nameof(ShortTarget), nameof(ShapesOutput), nameof(NegativeKeyHint), nameof(KeyHint), nameof(ChangeKeyText), nameof(ChangeNegativeKeyText)]);
+        set => Change(ref _target, value, [nameof(TargetText), nameof(ShapesOutput), nameof(NegativeKeyHint), nameof(KeyHint), nameof(ChangeKeyText), nameof(ChangeNegativeKeyText)]);
     }
 
     /// <summary>A stick axis's two directions, as the prompts and buttons name them.</summary>
@@ -178,15 +178,6 @@ public sealed class BindingRowViewModel : ObservableObject
     public string? KeyHint => IsAxis ? $"The key for {DirectionsOf(_target).Positive}" : null;
 
     public string TargetText => NameOf(_target);
-
-    public string ShortTarget => _target switch
-    {
-        PadTarget.LeftStickX => "Left stick X",
-        PadTarget.LeftStickY => "Left stick Y",
-        PadTarget.RightStickX => "Right stick X",
-        PadTarget.RightStickY => "Right stick Y",
-        _ => TargetText,
-    };
 
     /// <summary>A button is on or off; only triggers and axes use the response and ramps.</summary>
     public bool ShapesOutput => !_target.IsButton();
@@ -291,7 +282,9 @@ public sealed class BindingRowViewModel : ObservableObject
 
     private string FullName => IsAxis && IsRateMode ? "full speed" : "full output";
 
-    /// <summary>Where the Curve slider sits, in the words under it, for screen readers.</summary>
+    public string CurveLabel => Exponent switch { < 1 => "Eager", > 1 => "Gentle", _ => "Straight" };
+
+    /// <summary>Where the Curve slider sits for screen readers.</summary>
     public string CurveText => Exponent switch
     {
         <= CoreResponse.MinExponent => "Eager",
@@ -362,10 +355,10 @@ public sealed class BindingRowViewModel : ObservableObject
         PadTarget.DpadRight => "D-pad right",
         PadTarget.LeftTrigger => "Left trigger",
         PadTarget.RightTrigger => "Right trigger",
-        PadTarget.LeftStickX => "Left stick, left and right",
-        PadTarget.LeftStickY => "Left stick, down and up",
-        PadTarget.RightStickX => "Right stick, left and right",
-        PadTarget.RightStickY => "Right stick, down and up",
+        PadTarget.LeftStickX => "Left stick X",
+        PadTarget.LeftStickY => "Left stick Y",
+        PadTarget.RightStickX => "Right stick X",
+        PadTarget.RightStickY => "Right stick Y",
         _ => target.ToString(),
     };
 
@@ -408,6 +401,7 @@ public sealed class BindingRowViewModel : ObservableObject
         Raise(nameof(CustomTag));
         Raise(nameof(DeadzoneProblem));
         Raise(nameof(EmptyGraphText));
+        Raise(nameof(CurveLabel));
         Raise(nameof(CurveText));
         _changed(this);
     }

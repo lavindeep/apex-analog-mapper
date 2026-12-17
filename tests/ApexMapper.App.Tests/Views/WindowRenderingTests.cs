@@ -517,7 +517,6 @@ public sealed class WindowRenderingTests
         {
             Left = -20000,
             Top = -20000,
-            Height = 6000,
             ShowActivated = false,
             ShowInTaskbar = false,
         };
@@ -544,12 +543,84 @@ public sealed class WindowRenderingTests
                     Directory.CreateDirectory(folder);
                     SaveWindow(window, Path.Combine(folder, $"{scenario.Name}-{theme.ToString().ToLowerInvariant()}-{(int)page}-{page}.png"));
                 }
+                if (scenario.Name == "untested-board" && page == Page.Keyboard)
+                {
+                    var details = Descendants<System.Windows.Controls.Expander>(window).Single(e => e.IsVisible);
+                    details.IsExpanded = true;
+                    Settle(folder is null ? BindingsMs : AnimationsMs);
+                    Check(window, main, scenario.Name, page);
+                    if (folder is not null)
+                    {
+                        SaveWindow(window, Path.Combine(folder, $"capture-details-{theme.ToString().ToLowerInvariant()}-{(int)page}-{page}.png"));
+                    }
+                    details.IsExpanded = false;
+                    Settle(folder is null ? BindingsMs : AnimationsMs);
+                }
+                if ((scenario.Name, page) is ("ready", _) or ("mapping", Page.Home)
+                    or ("custom-response" or "custom-stick-rate" or "profile-edited-while-mapping", Page.Profile)
+                    or ("calibration-released", Page.Calibration) or ("untested-board", Page.Keyboard)
+                    or ("update-available", Page.Home or Page.Settings))
+                {
+                    Resize(window, scenario.Name, page, theme, folder);
+                }
             }
         }
         finally
         {
             window.Close();
         }
+    }
+
+    private static void Resize(MainWindow window, string scenario, Page page, ApplicationTheme theme, string? folder)
+    {
+        var original = new Size(window.Width, window.Height);
+        var root = (FrameworkElement)window.Content;
+        var scroller = (System.Windows.Controls.ScrollViewer)window.FindName("Scroller");
+        Size[] sizes =
+        [
+            new(window.MinWidth, original.Height), new(736, original.Height), new(848, original.Height),
+            new(2560, 1440), new(900, window.MinHeight), new(window.MinWidth, window.MinHeight),
+        ];
+        foreach (var size in sizes)
+        {
+            window.Width = size.Width;
+            window.Height = size.Height;
+            scroller.ScrollToTop();
+            Settle(BindingsMs);
+            var where = $"{scenario}-{size.Width}x{size.Height}";
+            // A small monitor can limit even an offscreen window. Lay out the complete client area at the requested size.
+            if (root.RenderSize != size)
+            {
+                root.Measure(size);
+                root.Arrange(new Rect(size));
+                root.UpdateLayout();
+            }
+            Assert.Equal(size, root.RenderSize);
+            Assert.True(scroller.ScrollableWidth == 0 && scroller.ViewportHeight > 0, where);
+            var column = (FrameworkElement)scroller.Content;
+            Assert.Equal((size.Width - column.ActualWidth) / 2, column.TranslatePoint(default, root).X, 0);
+            foreach (var list in Descendants<System.Windows.Controls.ListBox>(root).Where(list => list.IsVisible))
+            {
+                Assert.Empty(Descendants<System.Windows.Controls.ScrollViewer>(list));
+                Assert.Equal(list.Items.Count, Descendants<System.Windows.Controls.ListBoxItem>(list).Count());
+            }
+            if (folder is not null)
+            {
+                var path = Path.Combine(folder, $"{where}-{theme.ToString().ToLowerInvariant()}-{(int)page}-{page}.png");
+                var viewport = new Rect(size);
+                var visual = new DrawingVisual();
+                using (var context = visual.RenderOpen())
+                {
+                    context.DrawRectangle((Brush)Application.Current.Resources["ApplicationBackgroundBrush"], null, viewport);
+                    context.DrawRectangle(new VisualBrush(root) { Viewbox = viewport, ViewboxUnits = BrushMappingMode.Absolute }, null, viewport);
+                }
+                var bitmap = new RenderTargetBitmap((int)size.Width, (int)size.Height, 96, 96, PixelFormats.Pbgra32);
+                bitmap.Render(visual);
+                Save(bitmap, path);
+            }
+        }
+        window.Width = original.Width;
+        window.Height = original.Height;
     }
 
     private static void Check(MainWindow window, MainViewModel main, string where, Page page)

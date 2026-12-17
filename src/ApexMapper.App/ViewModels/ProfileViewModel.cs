@@ -67,7 +67,7 @@ public sealed class ProfileViewModel : ObservableObject
     private PointCollection _curve = [];
     private string? _previewText;
     private string? _previewNote;
-    private Point? _marker;
+    private Reading? _reading;
     private string? _remembered;
 
     /// <summary>What the next key press is for, and the stamp a press must be at or after. <see cref="Row"/> is null while adding a binding.</summary>
@@ -153,10 +153,10 @@ public sealed class ProfileViewModel : ObservableObject
     /// <summary>The chosen profile loaded and can be edited: no key capture, and no save waiting for the session to stop.</summary>
     public bool CanEdit => _saved is not null && _capture is null && !_busy;
 
-    /// <summary>Under Save, while saving would stop mapping.</summary>
-    public string? SaveNote => _dirty && _workspace.RunningProfileText is { } running && ProfileJson.Serialize(BuildProfile()) != running
-        ? "Saving stops mapping. Press Start on Home again to use the changes."
-        : null;
+    /// <summary>Warn before saving a profile that differs from the one in use.</summary>
+    public string? ToolbarHint => _dirty && _workspace.RunningProfileText is { } running && ProfileJson.Serialize(BuildProfile()) != running
+        ? "Saving stops mapping. Press Start on Home to resume. To switch profiles, stop and save or discard."
+        : SwitchHint;
 
     public string? Problem => _selected?.Problem;
 
@@ -192,7 +192,7 @@ public sealed class ProfileViewModel : ObservableObject
             {
                 row.IsExpanded = row == value;
             }
-            Marker = null;
+            Preview = null;
             PreviewText = null;
             PreviewNote = null;
             RefreshCommands();
@@ -246,12 +246,21 @@ public sealed class ProfileViewModel : ObservableObject
         private set => Set(ref _curve, value);
     }
 
-    /// <summary>Where the key is on the curve right now, or null when there is no reading.</summary>
-    public Point? Marker
+    public readonly record struct Reading(string Key, float Depth, float Output);
+
+    public Reading? Preview
     {
-        get => _marker;
-        private set => Set(ref _marker, value);
+        get => _reading;
+        private set
+        {
+            if (Set(ref _reading, value))
+            {
+                Raise(nameof(Marker));
+            }
+        }
     }
+
+    public Point? Marker => Preview is { } reading ? new Point(reading.Depth * PreviewWidth, (1 - reading.Output) * PreviewHeight) : null;
 
     /// <summary>The key's reading under the graph, which changes too often to be read out as it changes.</summary>
     public string? PreviewText
@@ -356,7 +365,7 @@ public sealed class ProfileViewModel : ObservableObject
         }
         if (!_services.Sensor.TryRead(_raw))
         {
-            Marker = null;
+            Preview = null;
             PreviewText = null;
             PreviewNote = _workspace.Board is not { } board ? "Plug in your Apex Pro and choose it on the Keyboard page to see where the key is on the curve."
                 : board.Firmware.Version is null ? "The keyboard's firmware could not be read, so its sensors are not read either. Unplug the keyboard and plug it back in to try again."
@@ -398,13 +407,13 @@ public sealed class ProfileViewModel : ObservableObject
         PreviewNote = notes.Length == 0 ? null : string.Join(" ", notes);
         if (deepest is not { } shown)
         {
-            Marker = null;
+            Preview = null;
             PreviewText = counts.Count == 0 ? null : string.Join(", ", counts) + ".";
             return;
         }
         var name = _services.KeyName(shown.Key);
         var output = row.CurrentResponse.Map(shown.Depth);
-        Marker = new Point(shown.Depth * PreviewWidth, (1 - output) * PreviewHeight);
+        Preview = new Reading(name, shown.Depth, output);
         PreviewText = $"{name}: {shown.Depth:P0} pressed, {row.OutputName.ToLowerInvariant()} {output:P0}.";
     }
 
@@ -418,7 +427,7 @@ public sealed class ProfileViewModel : ObservableObject
         _services.Sensor.Want(this, PreviewWanted);
         if (!PreviewWanted)
         {
-            Marker = null;
+            Preview = null;
             PreviewText = null;
             // Mapping has the keyboard, so the preview waits for it to stop.
             PreviewNote = _isOpen && _selectedRow is { ShapesOutput: true, IsCustom: true } && _workspace.SessionActive ? MappingNote : null;
@@ -765,7 +774,6 @@ public sealed class ProfileViewModel : ObservableObject
     private void MarkDirty()
     {
         SetDirty(true);
-        Raise(nameof(SaveNote));
         if (Message is not null)
         {
             Message = EditProblem();
@@ -782,7 +790,6 @@ public sealed class ProfileViewModel : ObservableObject
             Raise(nameof(NewHint));
             Raise(nameof(ResetHint));
             Raise(nameof(DeleteHint));
-            Raise(nameof(SaveNote));
         }
         RefreshCommands();
     }
@@ -825,7 +832,7 @@ public sealed class ProfileViewModel : ObservableObject
         }
         else if (e.PropertyName == nameof(Workspace.RunningProfileText))
         {
-            Raise(nameof(SaveNote));
+            Raise(nameof(ToolbarHint));
         }
         else if (e.PropertyName == nameof(Workspace.Board))
         {
@@ -839,6 +846,7 @@ public sealed class ProfileViewModel : ObservableObject
         Raise(nameof(CanEdit));
         Raise(nameof(CanSwitch));
         Raise(nameof(SwitchHint));
+        Raise(nameof(ToolbarHint));
         Raise(nameof(NewHint));
         Raise(nameof(ResetHint));
         Raise(nameof(DeleteHint));

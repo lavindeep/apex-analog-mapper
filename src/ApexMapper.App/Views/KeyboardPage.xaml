@@ -27,7 +27,7 @@
         <DockPanel Style="{StaticResource Row}">
           <ui:TextBlock Style="{StaticResource Label}" Text="Model" />
           <StackPanel VerticalAlignment="Center">
-            <Grid Visibility="{Binding ShowPicker, Converter={StaticResource ShowWhenTrue}}">
+            <Grid Width="400" HorizontalAlignment="Left" Visibility="{Binding ShowPicker, Converter={StaticResource ShowWhenTrue}}">
               <ComboBox ItemsSource="{Binding Boards}" SelectedItem="{Binding Selected}" IsEnabled="{Binding CanChoose}"
                         AutomationProperties.Name="Keyboard" ToolTip="{Binding Selected}">
                 <ComboBox.Resources>
@@ -121,7 +121,7 @@
                 </DockPanel>
                 <StackPanel Margin="36,4,0,0" Visibility="{Binding HasConsented, Converter={StaticResource ShowWhenAbsent}}">
                   <ui:TextBlock Style="{StaticResource Body}" Text="{x:Static vm:KeyboardViewModel.ConsentText}" />
-                  <ui:TextBlock Margin="0,8,0,12" Style="{StaticResource Caption}"
+                  <ui:TextBlock Margin="0,8,0,12" Style="{StaticResource Body}"
                                 Text="The app remembers your choice for this keyboard. The check starts as soon as you accept. Take your hands off the keyboard." />
                   <ui:Button HorizontalAlignment="Left" Content="Accept the risk and read the sensors" Command="{Binding Consent}">
                     <ui:Button.Style>
@@ -150,14 +150,14 @@
                   <ui:TextBlock Style="{StaticResource StepTitle}" Text="Check the sensors" />
                 </DockPanel>
                 <StackPanel Margin="36,4,0,0">
-                  <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding CheckHowTo}"
+                  <ui:TextBlock Style="{StaticResource Body}" Text="{Binding CheckHowTo}"
                                 Visibility="{Binding CheckText, Converter={StaticResource ShowWhenAbsent}}" />
                   <DockPanel Visibility="{Binding CheckText, Converter={StaticResource ShowWhenPresent}}">
                     <ui:ProgressRing Margin="0,0,8,0" Width="16" Height="16" Style="{StaticResource Busy}"
                                      Visibility="{Binding IsChecking, Converter={StaticResource ShowWhenTrue}}" />
                     <ui:TextBlock Style="{StaticResource Stat}" Text="{Binding CheckText}" views:Live.Text="{Binding CheckText}" />
                   </DockPanel>
-                  <ui:TextBlock Style="{StaticResource Caption}" Margin="{StaticResource AboveCaption}" Text="{Binding NextStep}" views:Live.Text="{Binding NextStep}"
+                  <ui:TextBlock Style="{StaticResource Body}" Margin="{StaticResource AboveCaption}" Text="{Binding NextStep}" views:Live.Text="{Binding NextStep}"
                                 Visibility="{Binding NextStep, Converter={StaticResource ShowWhenPresent}}" />
                   <Grid Margin="0,12,0,0" HorizontalAlignment="Left" KeyboardNavigation.TabNavigation="Local">
                     <Grid.ColumnDefinitions>
@@ -236,18 +236,22 @@
                 <ui:TextBlock Style="{StaticResource StepTitle}" Text="Export a capture" />
               </DockPanel>
               <StackPanel Margin="36,4,0,0">
-                <ui:TextBlock Style="{StaticResource Body}" Text="You can share a capture on GitHub to help test this model. The file includes these details." />
-                <ItemsControl ItemsSource="{x:Static vm:KeyboardViewModel.CaptureHolds}" Focusable="False"
-                              AutomationProperties.Name="What a capture holds" ItemTemplate="{StaticResource Bullet}" />
-                <ItemsControl Margin="16,0,0,0" ItemsSource="{x:Static vm:KeyboardViewModel.CheckHolds}" Focusable="False"
-                              AutomationProperties.Name="What a capture holds from the last check" ItemTemplate="{StaticResource Bullet}" />
-                <ui:TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" Text="{x:Static vm:KeyboardViewModel.CaptureLimits}" />
-                <ui:TextBlock Margin="0,8,0,0" Style="{StaticResource Body}" Text="{Binding ExportNote}" views:Live.Text="{Binding ExportNote}"
+                <ui:TextBlock Style="{StaticResource Body}" Text="You can share a capture on GitHub to help test this model." />
+                <Expander Margin="0,8,0,0" Header="What the file includes" HorizontalContentAlignment="Stretch">
+                  <StackPanel>
+                    <ItemsControl ItemsSource="{x:Static vm:KeyboardViewModel.CaptureHolds}" Focusable="False"
+                                  AutomationProperties.Name="What a capture holds" ItemTemplate="{StaticResource Bullet}" />
+                    <ItemsControl Margin="16,0,0,0" ItemsSource="{x:Static vm:KeyboardViewModel.CheckHolds}" Focusable="False"
+                                  AutomationProperties.Name="What a capture holds from the last check" ItemTemplate="{StaticResource Bullet}" />
+                    <ui:TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" Text="{x:Static vm:KeyboardViewModel.CaptureLimits}" />
+                  </StackPanel>
+                </Expander>
+                <ui:TextBlock Margin="0,8,0,0" Style="{StaticResource Caption}" Text="{Binding ExportNote}" views:Live.Text="{Binding ExportNote}"
                               Visibility="{Binding ExportNote, Converter={StaticResource ShowWhenPresent}}" />
                 <ui:TextBlock Margin="0,8,0,0" Style="{StaticResource Body}" Text="{Binding ExportText}" views:Live.Text="{Binding ExportText}"
                               Visibility="{Binding ExportText, Converter={StaticResource ShowWhenPresent}}" />
                 <StackPanel Margin="{StaticResource AboveAction}" Orientation="Horizontal">
-                  <ui:Button Style="{StaticResource SecondaryButton}" Content="Export a capture" Icon="{ui:SymbolIcon Save24}" Command="{Binding Export}" />
+                  <ui:Button Style="{StaticResource SecondaryButton}" Content="Export a capture" Command="{Binding Export}" />
                   <ui:Button x:Name="IssueButton" Margin="{StaticResource BesideField}" Icon="{ui:SymbolIcon Open24}" Content="Open a new issue" Command="{Binding OpenIssue}"
                              Visibility="{Binding Exported, Converter={StaticResource ShowWhenTrue}}">
                     <ui:Button.Style>

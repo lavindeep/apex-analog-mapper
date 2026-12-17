@@ -27,7 +27,7 @@
       </ui:TitleBar.Icon>
     </ui:TitleBar>
     <!-- Keep the session and profile actions reachable while the editor scrolls. -->
-    <Grid Grid.Row="1" Margin="24,8,24,12" MaxWidth="920">
+    <Grid Grid.Row="1" Margin="24,8,24,12" MaxWidth="{StaticResource PageWidth}">
       <Grid.Resources>
         <Style x:Key="ToolbarButton" TargetType="ui:Button" BasedOn="{StaticResource SecondaryButton}">
           <Setter Property="MinWidth" Value="76" />
@@ -42,48 +42,52 @@
         <RowDefinition Height="Auto" />
         <RowDefinition Height="Auto" />
       </Grid.RowDefinitions>
-      <ui:Button x:Name="BackButton" Style="{StaticResource IconButton}" Appearance="Transparent" BorderThickness="0"
-                 Icon="{ui:SymbolIcon ArrowLeft24}" Command="{Binding GoHome}" Margin="0,0,8,0"
+      <ui:Button x:Name="BackButton" Style="{StaticResource SubtleButton}" Content="Back" Command="{Binding GoHome}" Margin="0,0,8,0"
                  Visibility="{Binding Page, Converter={StaticResource HideOnPage}, ConverterParameter={x:Static vm:Page.Home}}"
                  ToolTip="Back to Home" AutomationProperties.Name="Back to Home" />
       <ui:TextBlock Grid.Column="1" Style="{StaticResource PageTitle}" VerticalAlignment="Center" Text="{Binding PageTitle}" views:Live.Text="{Binding PageTitle}" />
-      <ui:Button Grid.Column="2" Style="{StaticResource SubtleButton}" Icon="{ui:SymbolIcon Settings24}" Content="Settings"
+      <ui:Button Grid.Column="2" Style="{StaticResource SubtleButton}" Content="Settings"
                  Command="{Binding OpenSettings}" ToolTip="{Binding Setup.Summary}" AutomationProperties.HelpText="{Binding Setup.Summary}"
                  Visibility="{Binding Page, Converter={StaticResource ShowOnPage}, ConverterParameter={x:Static vm:Page.Home}}" />
-      <ui:Button x:Name="StopButton" Grid.Column="2" Icon="{ui:SymbolIcon Stop24}" Content="Stop mapping" VerticalAlignment="Center"
-                 Command="{Binding Status.Stop}"
-                 IsVisibleChanged="OnHeaderActionHidden">
-        <ui:Button.Style>
-          <Style TargetType="ui:Button" BasedOn="{StaticResource SecondaryButton}">
-            <Setter Property="Appearance" Value="Primary" />
-            <Setter Property="Visibility" Value="{Binding Status.CanStop, Converter={StaticResource ShowWhenTrue}}" />
-            <Style.Triggers>
-              <DataTrigger Binding="{Binding Page}" Value="{x:Static vm:Page.Home}">
-                <Setter Property="Visibility" Value="Collapsed" />
-              </DataTrigger>
-              <MultiDataTrigger>
-                <MultiDataTrigger.Conditions>
-                  <Condition Binding="{Binding Page}" Value="{x:Static vm:Page.Profile}" />
-                  <Condition Binding="{Binding Profile.IsDirty}" Value="True" />
-                </MultiDataTrigger.Conditions>
-                <Setter Property="Appearance" Value="Secondary" />
-              </MultiDataTrigger>
-            </Style.Triggers>
-          </Style>
-        </ui:Button.Style>
-      </ui:Button>
+      <StackPanel Grid.Column="2" Orientation="Horizontal">
+        <StackPanel Visibility="{Binding Page, Converter={StaticResource ShowOnPage}, ConverterParameter={x:Static vm:Page.Profile}}">
+          <StackPanel Orientation="Horizontal" DataContext="{Binding Profile}" Visibility="{Binding IsDirty, Converter={StaticResource ShowWhenTrue}}"
+                      IsVisibleChanged="OnHeaderActionHidden">
+            <ui:Button Style="{StaticResource ToolbarButton}" Content="Discard" Command="{Binding Discard}" ToolTip="Put back the profile as it was last saved" />
+            <ui:Button Style="{StaticResource PrimaryButton}" Margin="{StaticResource BesideField}" Icon="{ui:SymbolIcon Save24}" Content="Save" Command="{Binding Save}" />
+          </StackPanel>
+        </StackPanel>
+        <ui:Button x:Name="StopButton" Margin="{StaticResource BesideField}" Icon="{ui:SymbolIcon Stop24}" Content="Stop mapping" VerticalAlignment="Center"
+                   Command="{Binding Status.Stop}"
+                   IsVisibleChanged="OnHeaderActionHidden">
+          <ui:Button.Style>
+            <Style TargetType="ui:Button" BasedOn="{StaticResource SecondaryButton}">
+              <Setter Property="Appearance" Value="Primary" />
+              <Setter Property="Visibility" Value="{Binding Status.CanStop, Converter={StaticResource ShowWhenTrue}}" />
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding Page}" Value="{x:Static vm:Page.Home}">
+                  <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+                <MultiDataTrigger>
+                  <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding Page}" Value="{x:Static vm:Page.Profile}" />
+                    <Condition Binding="{Binding Profile.IsDirty}" Value="True" />
+                  </MultiDataTrigger.Conditions>
+                  <Setter Property="Appearance" Value="Secondary" />
+                </MultiDataTrigger>
+              </Style.Triggers>
+            </Style>
+          </ui:Button.Style>
+        </ui:Button>
+      </StackPanel>
       <Border Grid.Row="1" Grid.ColumnSpan="3" Style="{StaticResource Panel}" Padding="16,12" Margin="0,16,0,0"
               Visibility="{Binding Page, Converter={StaticResource ShowOnPage}, ConverterParameter={x:Static vm:Page.Profile}}">
         <StackPanel DataContext="{Binding Profile}">
-          <Grid SizeChanged="OnToolbarSizeChanged">
+          <Grid>
             <Grid.ColumnDefinitions>
               <ColumnDefinition />
               <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <Grid.RowDefinitions>
-              <RowDefinition Height="Auto" />
-              <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
             <Grid>
               <Grid.ColumnDefinitions>
                 <ColumnDefinition />
@@ -93,7 +97,7 @@
               <StackPanel>
                 <ui:TextBlock Style="{StaticResource FieldLabel}" Margin="{StaticResource AfterLabel}" Text="Active profile" />
                 <ComboBox x:Name="ProfilePicker" ItemsSource="{Binding Profiles}" SelectedItem="{Binding Selected}"
-                          IsEnabled="{Binding CanSwitch}" AutomationProperties.Name="Profile" ToolTip="{Binding Selected.Name}">
+                          IsEnabled="{Binding CanSwitch}" AutomationProperties.Name="Profile" ToolTip="{Binding Selected.Name}" AutomationProperties.HelpText="{Binding SwitchHint, TargetNullValue=''}">
                   <ComboBox.ItemTemplate>
                     <DataTemplate>
                       <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
@@ -107,25 +111,19 @@
                             Height="{StaticResource ControlHeight}" AutomationProperties.LabeledBy="{Binding ElementName=NameLabel}" />
               </StackPanel>
             </Grid>
-            <StackPanel x:Name="ProfileActions" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom">
-              <ui:Button Style="{StaticResource ToolbarButton}" Icon="{ui:SymbolIcon Add24}" Content="New" Command="{Binding New}"
+            <StackPanel Grid.Column="1" Margin="12,0,0,0" Orientation="Horizontal" VerticalAlignment="Bottom">
+              <ui:Button Style="{StaticResource ToolbarButton}" Content="New" Command="{Binding New}"
                          ToolTip="{Binding NewHint}" AutomationProperties.HelpText="{Binding NewHint}" ToolTipService.ShowOnDisabled="True" />
               <ui:Button Style="{StaticResource ToolbarButton}" Margin="{StaticResource BesideField}" Content="Reset" AutomationProperties.Name="Reset bindings" Command="{Binding Reset}"
                          ToolTip="{Binding ResetHint}" AutomationProperties.HelpText="{Binding ResetHint}" ToolTipService.ShowOnDisabled="True" />
-              <ui:Button Style="{StaticResource IconButton}" Margin="{StaticResource BesideField}" Icon="{ui:SymbolIcon Delete24}"
+              <ui:Button Style="{StaticResource ToolbarButton}" Margin="{StaticResource BesideField}" Content="Delete"
                          AutomationProperties.Name="Delete profile" Command="{Binding Delete}" IsVisibleChanged="OnHeaderActionHidden"
                          ToolTip="{Binding DeleteHint}" AutomationProperties.HelpText="{Binding DeleteHint}" ToolTipService.ShowOnDisabled="True"
                          Visibility="{Binding CanDelete, Converter={StaticResource ShowWhenTrue}}" />
-              <StackPanel Orientation="Horizontal" Margin="16,0,0,0" Visibility="{Binding IsDirty, Converter={StaticResource ShowWhenTrue}}" IsVisibleChanged="OnHeaderActionHidden">
-                <ui:Button Style="{StaticResource ToolbarButton}" Content="Discard" Command="{Binding Discard}" ToolTip="Put back the profile as it was last saved" />
-                <ui:Button Style="{StaticResource PrimaryButton}" Margin="{StaticResource BesideField}" Icon="{ui:SymbolIcon Save24}" Content="Save" Command="{Binding Save}" />
-              </StackPanel>
             </StackPanel>
           </Grid>
-          <ui:TextBlock Margin="{StaticResource AboveCaption}" Style="{StaticResource Caption}" Text="{Binding SwitchHint}" views:Live.Text="{Binding SwitchHint}"
-                        Visibility="{Binding SwitchHint, Converter={StaticResource ShowWhenPresent}}" />
-          <ui:TextBlock Margin="{StaticResource AboveCaption}" Style="{StaticResource Caption}" Text="{Binding SaveNote}" views:Live.Text="{Binding SaveNote}"
-                        Visibility="{Binding SaveNote, Converter={StaticResource ShowWhenPresent}}" />
+          <ui:TextBlock Margin="{StaticResource AboveCaption}" Style="{StaticResource Caption}" Text="{Binding ToolbarHint}" views:Live.Text="{Binding ToolbarHint}"
+                        Visibility="{Binding ToolbarHint, Converter={StaticResource ShowWhenPresent}}" />
           <ui:InfoBar Style="{StaticResource Warning}" Message="{Binding Problem}" views:Live.Text="{Binding Problem}"
                       Visibility="{Binding Problem, Converter={StaticResource ShowWhenPresent}}" />
           <ui:InfoBar Style="{StaticResource Warning}" Severity="Error" Message="{Binding Message}" views:Live.Text="{Binding Message}"
@@ -134,7 +132,7 @@
       </Border>
     </Grid>
     <ScrollViewer Grid.Row="2" x:Name="Scroller" VerticalScrollBarVisibility="Auto">
-      <StackPanel x:Name="Column" Margin="24,4,24,24" MaxWidth="920">
+      <StackPanel x:Name="Column" Margin="24,4,24,24" MaxWidth="{StaticResource PageWidth}">
         <views:HomePage x:Name="Home" Visibility="{Binding Page, Converter={StaticResource ShowOnPage}, ConverterParameter={x:Static vm:Page.Home}}" />
         <views:KeyboardPage DataContext="{Binding Keyboard}"
                             Visibility="{Binding DataContext.Page, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource ShowOnPage}, ConverterParameter={x:Static vm:Page.Keyboard}}" />

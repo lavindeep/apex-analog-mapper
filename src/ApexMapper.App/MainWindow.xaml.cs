@@ -8,7 +8,6 @@ using System.Windows.Threading;
 using ApexMapper.App.ViewModels;
 using ApexMapper.App.Views;
 using Wpf.Ui.Controls;
-using Grid = System.Windows.Controls.Grid;
 
 namespace ApexMapper.App;
 
@@ -58,7 +57,7 @@ public partial class MainWindow : FluentWindow
     }
 
     /// <summary>
-    /// A page opens at its top with focus on its back arrow, so the keyboard does not stay on
+    /// A page opens at its top with focus on its Back button, so the keyboard does not stay on
     /// a control the page hid. Going back Home returns focus to whatever opened the page,
     /// or to Home's first control if that one is gone.
     /// </summary>
@@ -97,8 +96,8 @@ public partial class MainWindow : FluentWindow
 
     /// <summary>
     /// The page that opens rises a little into place, as pages do in Windows, so the change
-    /// reads as moving somewhere. The header stays still, since focus is already on its back
-    /// arrow, and Home comes back still, even mid-entrance, so focus returns to a control
+    /// reads as moving somewhere. The header stays still, since focus is already on its Back
+    /// button, and Home comes back still, even mid-entrance, so focus returns to a control
     /// that isn't moving.
     /// Nothing moves when Windows has animation effects off.
     /// </summary>
@@ -115,17 +114,9 @@ public partial class MainWindow : FluentWindow
         Column.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)));
     }
 
-    private void OnToolbarSizeChanged(object sender, SizeChangedEventArgs e)
-    {
-        var stacked = e.NewSize.Width < 740;
-        Grid.SetRow(ProfileActions, stacked ? 1 : 0);
-        Grid.SetColumn(ProfileActions, stacked ? 0 : 1);
-        ProfileActions.Margin = stacked ? new Thickness(0, 8, 0, 0) : new Thickness(12, 0, 0, 0);
-    }
-
     /// <summary>
     /// The page header's Stop hides once mapping stops, and Save and Discard once the
-    /// profile is saved or put back, so the keyboard moves to the back arrow instead of nowhere.
+    /// profile is saved or put back, so the keyboard moves to the Back button instead of nowhere.
     /// </summary>
     private void OnHeaderActionHidden(object sender, DependencyPropertyChangedEventArgs e)
     {

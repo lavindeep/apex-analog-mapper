@@ -43,7 +43,7 @@ public partial class CalibrationPage : UserControl
     }
 
     private void OnSizeChanged(object sender, SizeChangedEventArgs e) =>
-        VisualTree.ArrangeEditor(e.NewSize.Width, ListPanel, Keys);
+        VisualTree.ArrangeEditor(e.NewSize.Width, ListPanel);
 
     private void OnNext(object sender, RoutedEventArgs e)
     {

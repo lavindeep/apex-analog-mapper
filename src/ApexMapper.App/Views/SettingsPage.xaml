@@ -91,7 +91,7 @@
           <StackPanel VerticalAlignment="Center">
             <ui:TextBlock Style="{StaticResource RowTitle}" Text="Turn off Steam Input for Steam games" />
             <ui:TextBlock Style="{StaticResource Caption}"
-                          Text="In Steam, turn off Steam Input in the game's controller settings. Otherwise Steam may remap or hide the virtual controller." />
+                          Text="Turn it off in the game's controller settings so Steam can't remap or hide the virtual controller." />
           </StackPanel>
         </DockPanel>
         <Border Style="{StaticResource Divider}" />
@@ -99,7 +99,7 @@
           <StackPanel VerticalAlignment="Center">
             <ui:TextBlock Style="{StaticResource RowTitle}" Text="When to start mapping" />
             <ui:TextBlock Style="{StaticResource Caption}"
-                          Text="The first time, launch the game and choose it on Home. After that, press Start before you open the game. Some games only look for controllers at launch, and the virtual controller appears only while mapping runs." />
+                          Text="Launch the game once and choose it on Home. After that, press Start before you launch it. Some games only look for controllers at launch. The virtual controller only appears while mapping runs." />
           </StackPanel>
         </DockPanel>
       </StackPanel>

@@ -40,8 +40,7 @@
     <DockPanel Margin="0,16,0,0" Visibility="{Binding ShowsKeys, Converter={StaticResource ShowWhenTrue}}">
       <Border x:Name="ListPanel" Style="{StaticResource Panel}" Padding="4" VerticalAlignment="Top">
         <ListBox x:Name="Keys" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" AutomationProperties.Name="Calibration keys"
-                 ItemContainerStyle="{StaticResource SelectionRow}" Background="Transparent" BorderThickness="0" Padding="0"
-                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="False"
+                 ItemContainerStyle="{StaticResource SelectionRow}" Template="{StaticResource PageList}"
                  IsEnabled="{Binding CanCalibrate}" Grid.IsSharedSizeScope="True">
           <ListBox.Style>
             <Style TargetType="ListBox" BasedOn="{StaticResource {x:Type ListBox}}">
@@ -92,7 +91,7 @@
               <ui:TextBlock Style="{StaticResource KeycapText}" Text="{Binding Name}" />
             </Border>
             <ui:TextBlock Style="{StaticResource Stat}" Margin="4,0,0,0" VerticalAlignment="Center" Text="Sensor reading" />
-            <ui:TextBlock Style="{StaticResource Stat}" VerticalAlignment="Center" TextAlignment="Right" Text="{Binding ReadingText}" />
+            <ui:TextBlock Style="{StaticResource Stat}" VerticalAlignment="Center" HorizontalAlignment="Right" Text="{Binding ReadingText}" />
           </DockPanel>
           <!-- The reading changes every tick. Screen readers can query it without announcing each sample. -->
           <UserControl Margin="0,12,0,0" Focusable="False" AutomationProperties.Name="{Binding Name, StringFormat='{}{0} sensor reading'}"

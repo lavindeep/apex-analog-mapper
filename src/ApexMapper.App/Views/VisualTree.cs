@@ -20,13 +20,11 @@ internal static class VisualTree
         }
     }
 
-    // Keep enough width for the editor, and leave it in view beneath a long list.
-    public static void ArrangeEditor(double width, Border panel, ListBox list)
+    public static void ArrangeEditor(double width, Border panel)
     {
         var stacked = width < 784;
         DockPanel.SetDock(panel, stacked ? Dock.Top : Dock.Left);
         panel.Width = stacked ? double.NaN : 328;
         panel.Margin = stacked ? new Thickness(0, 0, 0, 16) : new Thickness(0, 0, 16, 0);
-        list.MaxHeight = stacked ? 160 : 560;
     }
 }

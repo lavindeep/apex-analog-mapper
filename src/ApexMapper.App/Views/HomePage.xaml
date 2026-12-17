@@ -38,7 +38,7 @@
         <StackPanel DataContext="{Binding Game}">
           <DockPanel Margin="{StaticResource AfterLabel}">
             <ui:TextBlock Style="{StaticResource FieldLabel}" Margin="0,0,12,0" Text="Game" />
-            <ui:TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center" TextAlignment="Right"
+            <ui:TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center" HorizontalAlignment="Right"
                           TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
                           Text="{Binding Selected.Detail}" views:Live.Text="{Binding Selected.Detail}" />
           </DockPanel>
@@ -74,7 +74,7 @@
             <ui:TextBlock Margin="12,0,32,0" VerticalAlignment="Center" IsHitTestVisible="False" Text="Choose a game"
                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                           Visibility="{Binding Selected, Converter={StaticResource ShowWhenAbsent}}" />
-            <ui:Button Grid.Column="1" Style="{StaticResource IconButton}" Margin="{StaticResource BesideField}" Icon="{ui:SymbolIcon ArrowClockwise24}"
+            <ui:Button Grid.Column="1" Style="{StaticResource SecondaryButton}" MinWidth="80" Margin="{StaticResource BesideField}" Content="Refresh"
                        ToolTip="Look for games again" Command="{Binding Refresh}" AutomationProperties.Name="Look for games again" />
           </Grid>
           <ui:TextBlock Style="{StaticResource Caption}" Margin="{StaticResource AboveCaption}" Text="{Binding RowText}" views:Live.Text="{Binding RowText}" />

@@ -53,8 +53,23 @@
           <ui:TextBlock Style="{StaticResource Caption}" Margin="12,4,12,12" Text="Add a key or a stick to start this profile."
                         Visibility="{Binding HasItems, ElementName=Bindings, Converter={StaticResource ShowWhenAbsent}}" />
           <ListBox x:Name="Bindings" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" AutomationProperties.Name="Bindings"
-                   ItemContainerStyle="{StaticResource SelectionRow}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                   ScrollViewer.CanContentScroll="False" Background="Transparent" BorderThickness="0" Padding="0">
+                   ItemContainerStyle="{StaticResource SelectionRow}" Template="{StaticResource PageList}">
+            <ListBox.ItemsPanel>
+              <ItemsPanelTemplate>
+                <UniformGrid>
+                  <UniformGrid.Style>
+                    <Style TargetType="UniformGrid">
+                      <Setter Property="Columns" Value="1" />
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding (DockPanel.Dock), RelativeSource={RelativeSource AncestorType=Border}}" Value="Top">
+                          <Setter Property="Columns" Value="2" />
+                        </DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </UniformGrid.Style>
+                </UniformGrid>
+              </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
             <ListBox.ItemTemplate>
               <DataTemplate DataType="vm:BindingRowViewModel">
                 <Grid>
@@ -64,11 +79,11 @@
                     <ColumnDefinition Width="Auto" />
                   </Grid.ColumnDefinitions>
                   <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource Keys}" />
-                  <ui:TextBlock Grid.Column="1" Style="{StaticResource Body}" VerticalAlignment="Center" Text="{Binding ShortTarget}" />
+                  <ui:TextBlock Grid.Column="1" Style="{StaticResource Body}" VerticalAlignment="Center" Text="{Binding TargetText}" />
                   <Border Grid.Column="2" Margin="4,0,0,0" Padding="8,2" CornerRadius="{StaticResource ControlCornerRadius}"
                           VerticalAlignment="Center" Background="{DynamicResource SubtleFillColorSecondaryBrush}"
-                          Visibility="{Binding ShapesOutput, Converter={StaticResource ShowWhenTrue}}">
-                    <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding CustomTag, TargetNullValue=Analog}" />
+                          Visibility="{Binding CustomTag, Converter={StaticResource ShowWhenPresent}}">
+                    <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding CustomTag}" />
                   </Border>
                 </Grid>
               </DataTemplate>
@@ -87,15 +102,35 @@
         </Border>
         <Border x:Name="Editor" Style="{StaticResource Panel}" Padding="16,12,16,16" Visibility="{Binding SelectedRow, Converter={StaticResource ShowWhenPresent}}">
           <StackPanel DataContext="{Binding SelectedRow}" IsEnabled="{Binding DataContext.CanEdit, ElementName=Root, FallbackValue=False}">
-            <DockPanel>
-              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="12,0,0,0" Visibility="{Binding ShapesOutput, Converter={StaticResource ShowWhenTrue}}">
-                <ui:TextBlock Style="{StaticResource Caption}" Text="Preset" VerticalAlignment="Center" />
-                <ComboBox Width="112" Margin="{StaticResource BesideField}" ItemsSource="{x:Static vm:BindingRowViewModel.Presets}"
-                          SelectedItem="{Binding Preset}" AutomationProperties.Name="Preset" ToolTip="{Binding PresetText}" />
+            <WrapPanel>
+              <StackPanel Orientation="Horizontal" Margin="0,0,16,0" MinHeight="{StaticResource ControlHeight}">
+                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource Keys}" MaxWidth="140" VerticalAlignment="Center" />
+                <ui:TextBlock Style="{StaticResource SectionTitle}" Margin="4,0,0,0" Text="{Binding TargetText}" views:Live.Text="{Binding TargetText}" VerticalAlignment="Center" />
               </StackPanel>
-              <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource Keys}" MaxWidth="140" VerticalAlignment="Center" />
-              <ui:TextBlock Style="{StaticResource SectionTitle}" Margin="4,0,0,0" Text="{Binding ShortTarget}" views:Live.Text="{Binding ShortTarget}" VerticalAlignment="Center" />
-            </DockPanel>
+              <WrapPanel Margin="0,0,-8,-8">
+                <ui:Button Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Content="{Binding ChangeNegativeKeyText}"
+                           ToolTip="{Binding NegativeKeyHint}" AutomationProperties.HelpText="{Binding NegativeKeyHint}" Command="{Binding DataContext.CaptureNegativeKey, ElementName=Root}"
+                           Visibility="{Binding IsAxis, Converter={StaticResource ShowWhenTrue}}" />
+                <ui:Button Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Content="{Binding ChangeKeyText}"
+                           ToolTip="{Binding KeyHint}" AutomationProperties.HelpText="{Binding KeyHint, TargetNullValue=''}" Command="{Binding DataContext.CaptureKey, ElementName=Root}" />
+              </WrapPanel>
+            </WrapPanel>
+            <Grid Margin="{StaticResource AboveAction}">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="3*" />
+                <ColumnDefinition Width="2*" />
+              </Grid.ColumnDefinitions>
+              <StackPanel>
+                <ui:TextBlock Style="{StaticResource FieldLabel}" Margin="{StaticResource AfterLabel}" Text="Controller input" />
+                <ComboBox ItemsSource="{Binding Targets}" SelectedValuePath="Value" DisplayMemberPath="Name" SelectedValue="{Binding Target}"
+                          AutomationProperties.Name="Controller input" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Margin="12,0,0,0" Visibility="{Binding ShapesOutput, Converter={StaticResource ShowWhenTrue}}">
+                <ui:TextBlock Style="{StaticResource FieldLabel}" Margin="{StaticResource AfterLabel}" Text="Preset" />
+                <ComboBox ItemsSource="{x:Static vm:BindingRowViewModel.Presets}" SelectedItem="{Binding Preset}"
+                          AutomationProperties.Name="Preset" ToolTip="{Binding PresetText}" />
+              </StackPanel>
+            </Grid>
 
             <StackPanel Visibility="{Binding ShapesOutput, Converter={StaticResource ShowWhenTrue}}">
               <!-- Keep the sliders under the pointer when the two limits cross. -->
@@ -150,7 +185,26 @@
                   </Grid>
 
                   <StackPanel DataContext="{Binding ElementName=Root, Path=DataContext}">
-                    <ui:TextBlock Style="{StaticResource Stat}" Text="{Binding PreviewText}" Visibility="{Binding PreviewText, Converter={StaticResource ShowWhenPresent}}" />
+                    <UserControl Focusable="False" AutomationProperties.Name="{Binding PreviewText, TargetNullValue=''}"
+                                 Visibility="{Binding Preview, Converter={StaticResource ShowWhenPresent}}">
+                      <StackPanel Orientation="Horizontal">
+                        <StackPanel Margin="0,0,32,0">
+                          <ui:TextBlock Style="{StaticResource Caption}" Text="Key" />
+                          <ui:TextBlock Style="{StaticResource Stat}" Text="{Binding Preview.Key}" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,32,0">
+                          <ui:TextBlock Style="{StaticResource Caption}" Text="Key depth" />
+                          <ui:TextBlock Style="{StaticResource Stat}" Text="{Binding Preview.Depth, StringFormat=P0}" />
+                        </StackPanel>
+                        <StackPanel>
+                          <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding SelectedRow.OutputName}" />
+                          <ui:TextBlock Style="{StaticResource Stat}" Text="{Binding Preview.Output, StringFormat=P0}" />
+                        </StackPanel>
+                      </StackPanel>
+                    </UserControl>
+                    <StackPanel Visibility="{Binding Preview, Converter={StaticResource ShowWhenAbsent}}">
+                      <ui:TextBlock Style="{StaticResource Body}" Text="{Binding PreviewText}" Visibility="{Binding PreviewText, Converter={StaticResource ShowWhenPresent}}" />
+                    </StackPanel>
                     <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding PreviewNote}" views:Live.Text="{Binding PreviewNote}"
                                   Visibility="{Binding PreviewNote, Converter={StaticResource ShowWhenPresent}}" />
                   </StackPanel>
@@ -164,19 +218,22 @@
                 <ui:TextBlock Style="{StaticResource Caption}" Margin="{StaticResource AboveCaption}" Text="Choose Custom to tune the response and see live readings." />
               </StackPanel>
               <StackPanel Margin="{StaticResource AboveAction}" Visibility="{Binding IsCustom, Converter={StaticResource ShowWhenTrue}}">
+                <StackPanel.Resources>
+                  <Style TargetType="DockPanel">
+                    <Setter Property="Height" Value="{StaticResource ControlHeight}" />
+                  </Style>
+                </StackPanel.Resources>
                 <DockPanel>
-                  <ui:TextBlock Style="{StaticResource TuningLabel}" Text="Curve" />
+                  <StackPanel Width="112" VerticalAlignment="Center">
+                    <ui:TextBlock Style="{StaticResource Body}" Text="Curve" />
+                    <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding CurveLabel}" />
+                  </StackPanel>
                   <ui:TextBlock Style="{StaticResource SliderValue}" Text="{Binding Exponent, StringFormat=F2}" />
                   <Slider Style="{StaticResource FractionSlider}" Minimum="-2" Maximum="2" TickFrequency="0.05" SmallChange="0.05" LargeChange="0.5"
                           Value="{Binding Exponent, Converter={StaticResource ExponentToPosition}}" AutomationProperties.Name="Curve"
                           AutomationProperties.ItemStatus="{Binding CurveText}" AutomationProperties.HelpText="Left is eager, the middle is straight, right is gentle."
                           ToolTip="The middle is straight. Toward Eager the output rises early in the press, toward Gentle it rises late." />
                 </DockPanel>
-                <Grid Margin="112,-4,84,4">
-                  <ui:TextBlock Style="{StaticResource Caption}" HorizontalAlignment="Left" Text="Eager" />
-                  <ui:TextBlock Style="{StaticResource Caption}" HorizontalAlignment="Center" Text="Straight" />
-                  <ui:TextBlock Style="{StaticResource Caption}" HorizontalAlignment="Right" Text="Gentle" />
-                </Grid>
                 <DockPanel>
                   <ui:TextBlock Style="{StaticResource TuningLabel}" Text="Dead zone" />
                   <ui:TextBlock Style="{StaticResource SliderValue}" Text="{Binding Deadzone, StringFormat=P0}" />
@@ -238,23 +295,10 @@
                   </StackPanel>
                 </StackPanel>
               </StackPanel>
-              <Border Height="1" Margin="0,16,0,4" Background="{DynamicResource CardStrokeColorDefaultBrush}" />
             </StackPanel>
-
-            <ui:TextBlock Style="{StaticResource FieldLabel}" Text="Controller input" />
-            <ComboBox ItemsSource="{Binding Targets}" SelectedValuePath="Value" DisplayMemberPath="Name" SelectedValue="{Binding Target}"
-                      AutomationProperties.Name="Controller input" />
-            <DockPanel Margin="{StaticResource AboveAction}">
-              <ui:Button DockPanel.Dock="Right" Style="{StaticResource SubtleButton}" VerticalAlignment="Top" Content="Remove"
-                         AutomationProperties.Name="Remove binding" Command="{Binding DataContext.Remove, ElementName=Root}" />
-              <WrapPanel Margin="0,0,0,-8">
-                <ui:Button Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Content="{Binding ChangeNegativeKeyText}"
-                           ToolTip="{Binding NegativeKeyHint}" AutomationProperties.HelpText="{Binding NegativeKeyHint}" Command="{Binding DataContext.CaptureNegativeKey, ElementName=Root}"
-                           Visibility="{Binding IsAxis, Converter={StaticResource ShowWhenTrue}}" />
-                <ui:Button Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Content="{Binding ChangeKeyText}"
-                           ToolTip="{Binding KeyHint}" AutomationProperties.HelpText="{Binding KeyHint, TargetNullValue=''}" Command="{Binding DataContext.CaptureKey, ElementName=Root}" />
-              </WrapPanel>
-            </DockPanel>
+            <Border Style="{StaticResource Divider}" Margin="0,16,0,8" />
+            <ui:Button Style="{StaticResource SubtleButton}" HorizontalAlignment="Right" Content="Remove"
+                       AutomationProperties.Name="Remove binding" Command="{Binding DataContext.Remove, ElementName=Root}" />
           </StackPanel>
         </Border>
       </StackPanel>

@@ -167,10 +167,10 @@ public sealed class ProfileViewModelTests : IDisposable
         _h.Workspace.RunningProfileText = ProfileJson.Serialize(_h.Workspace.ActiveProfile!);
         _h.Workspace.Session = SessionState.Running;
         profile.Name = "Forza edited!";
-        Assert.Equal("Saving stops mapping. Press Start on Home again to use the changes.", profile.SaveNote);
+        Assert.Equal("Saving stops mapping. Press Start on Home to resume. To switch profiles, stop and save or discard.", profile.ToolbarHint);
         // Putting the running settings back means the save leaves mapping alone.
         profile.Name = "Forza";
-        Assert.Null(profile.SaveNote);
+        Assert.Equal(profile.SwitchHint, profile.ToolbarHint);
         profile.Name = "Forza edited";
         _h.Session.StopGate = new TaskCompletionSource();
 
@@ -362,7 +362,7 @@ public sealed class ProfileViewModelTests : IDisposable
     {
         var profile = Create();
         profile.AddAxis.Execute(null);
-        Assert.Equal("New binding: Left stick, down and up. Press the key for down. Esc cancels.", profile.Prompt);
+        Assert.Equal("New binding: Left stick Y. Press the key for down. Esc cancels.", profile.Prompt);
         profile.OnKey(Down(J));
         Assert.Equal("Now press the key for up. Esc cancels.", profile.Prompt);
         profile.OnKey(Down(DefaultProfiles.Key.W));

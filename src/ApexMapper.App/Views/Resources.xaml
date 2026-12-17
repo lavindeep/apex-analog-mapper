@@ -2,7 +2,7 @@
   Use Windows 11 controls with Cursor's quiet panels and compact labels.
   Keep headings on the page. Separate related settings with a single thin rule.
   Space controls by 4, 8 or 12, pad panels by 16 and leave 24 or 32 between groups.
-  Buttons and single-line pickers are 36 high. Icon buttons are square.
+  Buttons and single-line pickers are 36 high.
   Use a radius of 4 for controls and 8 for panels.
   Segoe UI titles are 26, sections and tabular readings 16, body 14 and captions 12.
   Use the Windows blue accent for the primary action and focus. Keep other buttons neutral.
@@ -33,6 +33,7 @@
   <Thickness x:Key="AboveAction">0,12,0,0</Thickness>
   <Thickness x:Key="PanelPadding">16</Thickness>
   <Thickness x:Key="AboveSection">0,24,0,12</Thickness>
+  <sys:Double x:Key="PageWidth">880</sys:Double>
   <sys:Double x:Key="ControlHeight">36</sys:Double>
   <CornerRadius x:Key="ControlCornerRadius">4</CornerRadius>
   <CornerRadius x:Key="PanelRadius">8</CornerRadius>
@@ -45,6 +46,8 @@
   </Style>
 
   <Style x:Key="Body" TargetType="ui:TextBlock">
+    <Setter Property="MaxWidth" Value="640" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
     <Setter Property="FontSize" Value="14" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
@@ -66,6 +69,10 @@
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
   </Style>
+  <!-- Let the page handle the wheel and keyboard scrolling, even over a long list. -->
+  <ControlTemplate x:Key="PageList" TargetType="ListBox">
+    <ItemsPresenter />
+  </ControlTemplate>
   <Style x:Key="SelectionRow" TargetType="ListBoxItem">
     <Setter Property="AutomationProperties.Name" Value="{Binding Summary}" />
     <Setter Property="ToolTip" Value="{Binding Summary}" />
@@ -109,14 +116,13 @@
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
   <Style x:Key="SliderValue" TargetType="ui:TextBlock" BasedOn="{StaticResource Stat}">
-    <Setter Property="Width" Value="76" />
+    <Setter Property="Width" Value="68" />
     <Setter Property="Margin" Value="{StaticResource BesideField}" />
     <Setter Property="VerticalAlignment" Value="Center" />
-    <Setter Property="TextAlignment" Value="Right" />
     <Setter Property="DockPanel.Dock" Value="Right" />
   </Style>
   <Style x:Key="TuningSlider" TargetType="Slider" BasedOn="{StaticResource {x:Type Slider}}">
-    <Setter Property="Height" Value="{StaticResource ControlHeight}" />
+    <Setter Property="Height" Value="20" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="IsSnapToTickEnabled" Value="True" />
     <Setter Property="IsMoveToPointEnabled" Value="True" />
@@ -140,16 +146,12 @@
     <Setter Property="MinWidth" Value="{StaticResource ControlHeight}" />
     <Setter Property="Padding" Value="12,0" />
   </Style>
-  <Style x:Key="IconButton" TargetType="ui:Button" BasedOn="{StaticResource SecondaryButton}">
-    <Setter Property="Width" Value="{StaticResource ControlHeight}" />
-    <Setter Property="MinWidth" Value="{StaticResource ControlHeight}" />
-    <Setter Property="Padding" Value="0" />
-  </Style>
 
   <!-- A picker locked while mapping still shows what is chosen, so its value is secondary text rather than greyed out.
        A style trigger, since it outranks the template's own. Based on WPF-UI's style by name, since this style takes the type as its key. -->
   <Style TargetType="ComboBox" BasedOn="{StaticResource DefaultComboBoxStyle}">
     <Setter Property="Height" Value="{StaticResource ControlHeight}" />
+    <Setter Property="MaxWidth" Value="400" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Style.Triggers>
       <Trigger Property="IsEnabled" Value="False">
@@ -211,6 +213,7 @@
   </Style>
   <Style x:Key="KeycapText" TargetType="ui:TextBlock">
     <Setter Property="FontTypography" Value="BodyStrong" />
+    <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="HorizontalAlignment" Value="Center" />
   </Style>
 

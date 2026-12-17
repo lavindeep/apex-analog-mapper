@@ -26,7 +26,7 @@ public partial class ProfilePage : UserControl
     }
 
     private void OnSizeChanged(object sender, SizeChangedEventArgs e) =>
-        VisualTree.ArrangeEditor(e.NewSize.Width, ListPanel, Bindings);
+        VisualTree.ArrangeEditor(e.NewSize.Width, ListPanel);
 
     // Capture disables the editor. Removing the last binding hides its button.
     private void KeepFocus() => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
