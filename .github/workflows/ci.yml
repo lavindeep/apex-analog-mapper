@@ -5,29 +5,88 @@ on:
     branches: [main, "claude/**"]
   pull_request:
 
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  inputs:
+    runs-on: ubuntu-slim
+    timeout-minutes: 2
+    outputs:
+      verified: ${{ steps.previous.outputs.verified }}
+    steps:
+      - name: Find a tested build with the same inputs
+        id: previous
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          function Get-RepoData($path) {
+            Invoke-RestMethod "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/$path" -Headers @{ Authorization = "Bearer $env:GH_TOKEN" } -TimeoutSec 5
+          }
+          function Get-Inputs($sha) {
+            $tree = Get-RepoData "git/trees/$sha"
+            if ($tree.truncated -or !$tree.tree) { throw "Incomplete Git tree for $sha" }
+            # A directory's Git ID covers everything under it. Include new root files by default.
+            $tree.tree | Where-Object path -CNotIn 'docs','README.md','CONTRIBUTING.md','SECURITY.md','AGENTS.md' |
+              Select-Object path,mode,sha | ConvertTo-Json -Compress
+          }
+          try {
+            $runs = (Get-RepoData 'actions/workflows/ci.yml/runs?status=success&per_page=20').workflow_runs
+            $files = (Get-RepoData 'actions/artifacts?per_page=60').artifacts |
+              Where-Object { !$_.expired -and $_.size_in_bytes -gt 0 }
+            foreach ($run in $runs) {
+              if ($run.head_repository.full_name -ne $env:GITHUB_REPOSITORY -or $run.id -eq $env:GITHUB_RUN_ID) { continue }
+              $names = ($files | Where-Object { $_.workflow_run.id -eq $run.id }).name
+              if ("apex-analog-mapper-ci-$($run.run_number)" -notin $names -or "window-screenshots-$($run.run_number)" -notin $names) { continue }
+              # A PR run's head_sha is the branch tip. The build tested GitHub's merge commit.
+              $steps = (Get-RepoData "actions/runs/$($run.id)/jobs").jobs.steps
+              $upload = $steps | Where-Object { $_.conclusion -eq 'success' -and $_.name -like 'Upload package for *' }
+              if ($upload.name -notmatch '^Upload package for ([0-9a-f]{40})$') { break }
+              if ((Get-Inputs $Matches[1]) -ceq (Get-Inputs $env:GITHUB_SHA)) {
+                "Same build inputs as [CI run $($run.run_number)]($($run.html_url)). Download the tested package and screenshots there." >> $env:GITHUB_STEP_SUMMARY
+                "verified=true" >> $env:GITHUB_OUTPUT
+              }
+              break
+            }
+          } catch {
+            Write-Warning "Could not verify a previous run. Building on Windows. $_"
+          }
+
   build:
+    needs: inputs
+    if: ${{ !cancelled() && needs.inputs.outputs.verified != 'true' }}
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 10
     defaults:
       run:
         shell: pwsh
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 10.0.x
-      - name: Install Velopack CLI
-        run: dotnet tool install -g vpk --version 1.2.0
-      - name: Restore
-        run: dotnet restore ApexAnalogMapper.slnx
+          persist-credentials: false
       - name: Build
-        run: dotnet build ApexAnalogMapper.slnx -c Release --no-restore
-      - name: Test
-        # WindowRenderingTests saves every card in light and dark to this folder.
+        run: dotnet build ApexAnalogMapper.slnx -c Release
+      - name: Test and pack
         env:
           APEX_SCREENSHOTS: ${{ runner.temp }}\screenshots
-        run: dotnet test ApexAnalogMapper.slnx -c Release --no-build
+        run: |
+          # Tests read their own build output. Publish writes to win-x64 and packages that copy.
+          $pack = Start-Job -WorkingDirectory $PWD -ScriptBlock {
+            $ErrorActionPreference = 'Stop'
+            dotnet tool install -g vpk --version 1.2.0
+            if ($LASTEXITCODE) { throw "Velopack installation failed." }
+            scripts/pack.ps1 -Version "0.1.0-ci.$env:GITHUB_RUN_NUMBER"
+            if ($LASTEXITCODE) { throw "Packaging failed." }
+          }
+          dotnet test ApexAnalogMapper.slnx -c Release --no-build
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Receive-Job $pack -Wait -AutoRemoveJob
       - name: Upload window screenshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -35,13 +94,13 @@ jobs:
           name: window-screenshots-${{ github.run_number }}
           path: ${{ runner.temp }}\screenshots\
           retention-days: 7
-      - name: Pack
-        # Velopack rejects versions below 0.0.1.
-        run: scripts/pack.ps1 -Version "0.1.0-ci.${{ github.run_number }}"
-      - name: Upload package
+          if-no-files-found: error
+          compression-level: 0
+      - name: Upload package for ${{ github.sha }}
         uses: actions/upload-artifact@v4
         with:
           name: apex-analog-mapper-ci-${{ github.run_number }}
           path: releases/
           retention-days: 7
           if-no-files-found: error
+          compression-level: 0
