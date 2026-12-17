@@ -537,10 +537,26 @@ public sealed class WindowRenderingTests
             foreach (var theme in new[] { ApplicationTheme.Light, ApplicationTheme.Dark })
             {
                 ApplicationThemeManager.Apply(theme, WindowBackdropType.None, updateAccent: true);
-                foreach (var scenario in Scenarios)
+                var window = new MainWindow
                 {
-                    errors.Scenario = $"{scenario.Name}, {theme}";
-                    Render(scenario, theme, folder);
+                    WindowStartupLocation = WindowStartupLocation.Manual,
+                    Left = -20000,
+                    Top = -20000,
+                    ShowActivated = false,
+                    ShowInTaskbar = false,
+                };
+                var width = window.Width;
+                try
+                {
+                    foreach (var scenario in Scenarios)
+                    {
+                        errors.Scenario = $"{scenario.Name}, {theme}";
+                        Render(scenario, theme, folder, window, width);
+                    }
+                }
+                finally
+                {
+                    window.Close();
                 }
             }
         }
@@ -554,7 +570,7 @@ public sealed class WindowRenderingTests
         return errors.Messages;
     }
 
-    private static void Render(Scenario scenario, ApplicationTheme theme, string? folder)
+    private static void Render(Scenario scenario, ApplicationTheme theme, string? folder, MainWindow window, double width)
     {
         using var h = scenario.Version is { } version ? new AppHarness(version) : new AppHarness();
         scenario.Arrange(h);
@@ -565,70 +581,50 @@ public sealed class WindowRenderingTests
             // Everything the fakes do completes at once, so this never waits.
             act(main, h).GetAwaiter().GetResult();
         }
-        var window = new MainWindow
-        {
-            Left = -20000,
-            Top = -20000,
-            ShowActivated = false,
-            ShowInTaskbar = false,
-        };
-        if (scenario.Narrow)
-        {
-            window.Width = window.MinWidth;
-        }
-        else if (scenario.Wide)
-        {
-            window.Width = 1600;
-        }
+        window.Width = scenario.Narrow ? window.MinWidth : scenario.Wide ? 1600 : width;
+        window.Scroller.ScrollToTop();
         window.Show(main);
-        try
+        foreach (var page in scenario.Pages ?? [main.Page])
         {
-            foreach (var page in scenario.Pages ?? [main.Page])
+            main.Page = page;
+            window.Column.BeginAnimation(UIElement.OpacityProperty, null);
+            window.Column.RenderTransform = null;
+            Settle();
+            Check(window, main, $"{scenario.Name}, {page}", page);
+            if (folder is not null)
             {
-                main.Page = page;
-                window.Column.BeginAnimation(UIElement.OpacityProperty, null);
-                window.Column.RenderTransform = null;
+                SaveWindow(window, Path.Combine(folder, $"{scenario.Name}-{theme.ToString().ToLowerInvariant()}-{(int)page}-{page}.png"));
+            }
+            if (scenario.Name == "untested-board" && page == Page.Keyboard)
+            {
+                var details = Descendants<System.Windows.Controls.Expander>(window).Single(e => e.IsVisible);
+                details.IsExpanded = true;
                 Settle();
-                Check(window, main, $"{scenario.Name}, {page}", page);
+                Check(window, main, scenario.Name, page);
                 if (folder is not null)
                 {
-                    SaveWindow(window, Path.Combine(folder, $"{scenario.Name}-{theme.ToString().ToLowerInvariant()}-{(int)page}-{page}.png"));
+                    SaveWindow(window, Path.Combine(folder, $"capture-details-{theme.ToString().ToLowerInvariant()}-{(int)page}-{page}.png"));
                 }
-                if (scenario.Name == "untested-board" && page == Page.Keyboard)
-                {
-                    var details = Descendants<System.Windows.Controls.Expander>(window).Single(e => e.IsVisible);
-                    details.IsExpanded = true;
-                    Settle();
-                    Check(window, main, scenario.Name, page);
-                    if (folder is not null)
-                    {
-                        SaveWindow(window, Path.Combine(folder, $"capture-details-{theme.ToString().ToLowerInvariant()}-{(int)page}-{page}.png"));
-                    }
-                    details.IsExpanded = false;
-                    Settle();
-                }
-                if ((scenario.Name, page) is ("ready", _) or ("mapping", Page.Home)
-                    or ("custom-response" or "custom-stick-rate" or "dead-zone-past-full" or "profile-edited-while-mapping", Page.Profile)
-                    or ("calibration-released", Page.Calibration) or ("untested-board", Page.Keyboard)
-                    or ("update-available", Page.Home or Page.Settings))
-                {
-                    Resize(window, $"{scenario.Name}, {page}");
-                }
-                if (scenario.Name == "dead-zone-past-full" && page == Page.Profile)
-                {
-                    Settle();
-                    var slider = Descendants<System.Windows.Controls.Slider>(window).Single(s => AutomationProperties.GetName(s) == "Dead zone");
-                    var before = slider.TranslatePoint(default, window);
-                    main.Profile.SelectedRow!.Deadzone = 0.1;
-                    window.UpdateLayout();
-                    Assert.Null(main.Profile.Message);
-                    Assert.Equal(before, slider.TranslatePoint(default, window));
-                }
+                details.IsExpanded = false;
+                Settle();
             }
-        }
-        finally
-        {
-            window.Close();
+            if ((scenario.Name, page) is ("ready", _) or ("mapping", Page.Home)
+                or ("custom-response" or "custom-stick-rate" or "dead-zone-past-full" or "profile-edited-while-mapping", Page.Profile)
+                or ("calibration-released", Page.Calibration) or ("untested-board", Page.Keyboard)
+                or ("update-available", Page.Home or Page.Settings))
+            {
+                Resize(window, $"{scenario.Name}, {page}");
+            }
+            if (scenario.Name == "dead-zone-past-full" && page == Page.Profile)
+            {
+                Settle();
+                var slider = Descendants<System.Windows.Controls.Slider>(window).Single(s => AutomationProperties.GetName(s) == "Dead zone");
+                var before = slider.TranslatePoint(default, window);
+                main.Profile.SelectedRow!.Deadzone = 0.1;
+                window.UpdateLayout();
+                Assert.Null(main.Profile.Message);
+                Assert.Equal(before, slider.TranslatePoint(default, window));
+            }
         }
     }
 
