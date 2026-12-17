@@ -19,18 +19,9 @@ runs:
           scripts/pack.ps1 -Version "0.1.0-ci.$env:GITHUB_RUN_NUMBER"
           if ($LASTEXITCODE) { throw "Packaging failed." }
         }
-        dotnet build ApexAnalogMapper.slnx -c Release
+        dotnet test ApexAnalogMapper.slnx -c Release
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
-
-        $dark = Start-Job -WorkingDirectory $PWD -ScriptBlock {
-          $env:APEX_CI_TEST_THEME = 'Dark'
-          dotnet test --project tests/ApexMapper.App.Tests -c Release --no-build --filter-class '*WindowRenderingTests'
-          if ($LASTEXITCODE) { throw "Dark theme checks failed." }
-        }
-        $env:APEX_CI_TEST_THEME = 'Light'
-        dotnet test ApexAnalogMapper.slnx -c Release --no-build
-        if ($LASTEXITCODE) { exit $LASTEXITCODE }
-        Receive-Job -Job $dark,$pack -Wait -AutoRemoveJob -ErrorAction Stop
+        Receive-Job $pack -Wait -AutoRemoveJob
     - name: Upload window screenshots
       if: ${{ !cancelled() }}
       uses: actions/upload-artifact@v7

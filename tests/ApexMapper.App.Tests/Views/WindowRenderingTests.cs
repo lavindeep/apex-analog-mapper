@@ -509,7 +509,7 @@ public sealed class WindowRenderingTests
     ];
 
     [Fact]
-    public void Every_page_shows_without_binding_errors()
+    public void Every_page_shows_with_no_binding_errors_in_light_and_dark()
     {
         var folder = Environment.GetEnvironmentVariable("APEX_SCREENSHOTS");
         var errors = OnStaThread(() => RenderAll(folder));
@@ -534,14 +534,7 @@ public sealed class WindowRenderingTests
         app.Resources = new ResourceDictionary { Source = new Uri("pack://application:,,,/ApexAnalogMapper;component/Views/Resources.xaml") };
         try
         {
-            // WPF shares one application per process. CI renders each theme in its own process.
-            ApplicationTheme[] themes = Environment.GetEnvironmentVariable("APEX_CI_TEST_THEME") switch
-            {
-                "Light" => [ApplicationTheme.Light],
-                "Dark" => [ApplicationTheme.Dark],
-                _ => [ApplicationTheme.Light, ApplicationTheme.Dark],
-            };
-            foreach (var theme in themes)
+            foreach (var theme in new[] { ApplicationTheme.Light, ApplicationTheme.Dark })
             {
                 ApplicationThemeManager.Apply(theme, WindowBackdropType.None, updateAccent: true);
                 var window = new MainWindow
