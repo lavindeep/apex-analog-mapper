@@ -139,7 +139,8 @@ public class VirtualPadTests
             if (Environment.CurrentManagedThreadId == Volatile.Read(ref engineThread))
             {
                 entered.Set();
-                release.Wait(TestContext.Current.CancellationToken);
+                // Let a broken caller that waits forever fail the test and finish cleanup.
+                release.Wait(5000, TestContext.Current.CancellationToken);
             }
         };
         var results = new List<bool>();
@@ -201,37 +202,45 @@ public class VirtualPadTests
         Assert.False(pad.IsPresent());
     }
 
-    /// <summary>A driver whose zero never returns until released, on the unplug worker only.</summary>
-    private static (FakePadDriver Driver, ManualResetEventSlim Release) Hanging()
+    private static FakePadDriver Hanging(ManualResetEventSlim entered, ManualResetEventSlim release) => new()
     {
-        var release = new ManualResetEventSlim(false);
-        var driver = new FakePadDriver
+        OnSubmit = _ =>
         {
-            OnSubmit = _ =>
+            if (Thread.CurrentThread.Name == "apex-unplug")
             {
-                if (Thread.CurrentThread.Name == "apex-unplug")
-                {
-                    release.Wait(TestContext.Current.CancellationToken);
-                }
-            },
-        };
-        return (driver, release);
-    }
+                entered.Set();
+                release.Wait(TestContext.Current.CancellationToken);
+            }
+        },
+    };
 
     [Fact]
-    public void A_hung_driver_holds_every_unplug_caller_for_the_bound_and_no_longer()
+    public void A_hung_driver_lets_the_hook_return_but_other_callers_wait_for_the_timeout()
     {
-        var (driver, release) = Hanging();
-        using var _ = release;
+        using var entered = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var driver = Hanging(entered, release);
         using var pad = Connect(driver);
-        var clock = Stopwatch.StartNew();
+        var hook = new Thread(pad.BeginUnplug);
+        hook.Start();
+        try
+        {
+            // Only measure the wait once Windows has scheduled the unplug worker.
+            Assert.True(entered.Wait(5000, TestContext.Current.CancellationToken));
+            Assert.True(hook.Join(VirtualPad.UnplugWaitMs / 2), "BeginUnplug waited on the driver.");
+            Assert.True(pad.IsClaimed);
+            Assert.False(pad.TrySubmit(Throttle, Ms(100)));
 
-        Assert.False(pad.Unplug());
+            var clock = Stopwatch.StartNew();
+            Assert.False(pad.Unplug());
+            Assert.InRange(clock.ElapsedMilliseconds, VirtualPad.UnplugWaitMs - 50, VirtualPad.UnplugWaitMs + 1000);
+            Assert.False(pad.IsUnplugged);
+        }
+        finally
+        {
+            release.Set();
+        }
 
-        Assert.InRange(clock.ElapsedMilliseconds, VirtualPad.UnplugWaitMs - 50, VirtualPad.UnplugWaitMs + 1000);
-        Assert.True(pad.IsClaimed);
-        Assert.False(pad.IsUnplugged);
-        release.Set();
         Assert.True(pad.Unplug());
         Assert.False(driver.Connected);
     }
@@ -239,8 +248,9 @@ public class VirtualPadTests
     [Fact]
     public void A_second_caller_waits_for_the_first_unplug_and_the_pad_is_disconnected_once()
     {
-        var (driver, release) = Hanging();
-        using var _ = release;
+        using var entered = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var driver = Hanging(entered, release);
         using var pad = Connect(driver);
         var results = new bool[2];
         var callers = Enumerable.Range(0, 2).Select(i => new Thread(() => results[i] = pad.Unplug())).ToArray();
@@ -249,35 +259,18 @@ public class VirtualPadTests
             caller.Start();
         }
 
-        Thread.Sleep(100);
-        Assert.All(callers, c => Assert.True(c.IsAlive));
-        release.Set();
+        try
+        {
+            Assert.True(entered.Wait(5000, TestContext.Current.CancellationToken));
+            Assert.All(callers, c => Assert.True(c.IsAlive));
+        }
+        finally
+        {
+            release.Set();
+        }
         Assert.All(callers, c => Assert.True(c.Join(2000)));
-
         Assert.Equal([true, true], results);
         Assert.Single(driver.Log, "disconnect");
-    }
-
-    [Fact]
-    public void Begin_unplug_claims_and_returns_at_once_while_the_worker_is_in_the_driver()
-    {
-        var (driver, release) = Hanging();
-        using var _ = release;
-        using var pad = Connect(driver);
-        var clock = Stopwatch.StartNew();
-
-        pad.BeginUnplug();
-
-        // The worker cannot finish before release.Set(), so BeginUnplug did not do the work itself. A BeginUnplug that
-        // fell into Unplug's wait would take UnplugWaitMs. The bound is loose because the time includes Thread.Start,
-        // which returns only once the OS runs the worker, and a busy CI runner has taken hundreds of ms for that.
-        Assert.False(pad.IsUnplugged);
-        Assert.True(clock.ElapsedMilliseconds < VirtualPad.UnplugWaitMs / 2, $"BeginUnplug took {clock.ElapsedMilliseconds} ms.");
-        Assert.True(pad.IsClaimed);
-        Assert.False(pad.TrySubmit(Throttle, Ms(100)));
-        release.Set();
-        Assert.True(SpinWait.SpinUntil(() => pad.IsUnplugged, 2000));
-        Assert.False(driver.Connected);
     }
 
     [Fact]
