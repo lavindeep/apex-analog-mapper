@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Threading;
 using ApexMapper.App.ViewModels;
@@ -9,14 +8,8 @@ using ApexMapper.App.ViewModels;
 namespace ApexMapper.App.Views;
 
 /// <summary>
-/// One row per analog key: the live reading, the saved marks, and the calibration steps.
-/// A step's message tells the user when to press the key, so once a step starts its
-/// message scrolls into view. The step hides the button that started it, so the
-/// keyboard moves to the key's header while it runs, and after it to the button the
-/// result asks for next, or to the next key's header once a key is saved. While a step runs the page ignores keys, so the key being
-/// calibrated can't scroll the page, move focus or press a button; Raw Input still reads it.
-/// A key it ignored stays ignored until it comes up, so one still held when the step ends
-/// can't press the button that just took focus.
+/// Ignore key presses during a reading, including repeats until the key comes up.
+/// Raw Input still sees the key, but it cannot activate the next button or scroll the page.
 /// </summary>
 public partial class CalibrationPage : UserControl
 {
@@ -49,6 +42,31 @@ public partial class CalibrationPage : UserControl
         };
     }
 
+    private void OnSizeChanged(object sender, SizeChangedEventArgs e) =>
+        VisualTree.ArrangeEditor(e.NewSize.Width, ListPanel, Keys);
+
+    private void OnNext(object sender, RoutedEventArgs e)
+    {
+        if (Editor.DataContext is CalibrationRowViewModel { NextKey: { } next })
+        {
+            next.IsExpanded = true;
+            Keys.ScrollIntoView(next);
+            Keys.Focus();
+        }
+    }
+
+    private void OnAgain(object sender, RoutedEventArgs e)
+    {
+        if (Editor.DataContext is CalibrationRowViewModel row)
+        {
+            row.IsSaved = false;
+            row.Message = null;
+            Keys.Focus();
+        }
+    }
+
+    // Keep the instruction visible as the action changes. Only move focus back to
+    // a button if the user hasn't moved away from the step in the meantime.
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName != nameof(CalibrationViewModel.ActiveRow) || sender is not CalibrationViewModel calibration)
@@ -58,45 +76,31 @@ public partial class CalibrationPage : UserControl
         var started = calibration.ActiveRow;
         var ended = started is null ? _running : null;
         _running = started;
-        if (!IsVisible)
-        {
-            return;
-        }
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
         {
-            if (started is not null && Keys.ItemContainerGenerator.ContainerFromItem(started) is DependencyObject running)
+            if (!IsVisible)
             {
-                var parts = VisualTree.Descendants(running).OfType<FrameworkElement>().ToList();
-                if (parts.FirstOrDefault(f => f.Name == "StepMessage") is { IsVisible: true } message)
-                {
-                    message.BringIntoView();
-                }
+                return;
+            }
+            if (started is not null)
+            {
+                StepMessage.BringIntoView();
                 if (Keyboard.FocusedElement is not UIElement { IsVisible: true, IsEnabled: true })
                 {
-                    parts.OfType<ToggleButton>().FirstOrDefault()?.Focus();
+                    StepMessage.Focus();
                 }
             }
-            else if (ended is not null && Keys.ItemContainerGenerator.ContainerFromItem(ended) is UIElement { IsKeyboardFocusWithin: true } done)
+            else if (ended is not null && (StepMessage.IsKeyboardFocusWithin || Keyboard.FocusedElement is not UIElement { IsVisible: true, IsEnabled: true }))
             {
-                // A saved key hands the keyboard to the next key's header, and leaves its own result open on screen.
-                if (ended.NextKey is { } key && Keys.ItemContainerGenerator.ContainerFromItem(key) is DependencyObject following
-                    && VisualTree.Descendants(following).OfType<ToggleButton>().FirstOrDefault() is { } header)
+                UIElement next = ended.NextStep switch
                 {
-                    header.Focus();
-                    return;
-                }
-                // A result that asks for a step puts the keyboard on that step's button, so Enter does what the message says.
-                var next = ended.NextStep switch
-                {
-                    CalibrationStep.Pressed => ended.SetPressed,
-                    CalibrationStep.Learn => ended.Learn,
-                    _ => null,
+                    CalibrationStep.Pressed => PressedButton,
+                    CalibrationStep.Learn => Learn.IsVisible ? Learn : FindAgain,
+                    _ when ended.IsSaved => Next.IsVisible ? Next : Again,
+                    _ => ReleasedButton,
                 };
-                var buttons = VisualTree.Descendants(done).OfType<Button>().Where(b => b.IsVisible && b.IsEnabled).ToList();
-                (buttons.FirstOrDefault(b => next is not null && b.Command == next) ?? buttons.FirstOrDefault())?.Focus();
+                _ = next.Focus() || Keys.Focus();
             }
         });
     }
-
-    private void OnRowLoaded(object sender, RoutedEventArgs e) => VisualTree.NameExpanderToggle((Wpf.Ui.Controls.CardExpander)sender);
 }

@@ -1,8 +1,6 @@
 using System.Windows;
-using System.Windows.Automation;
-using System.Windows.Data;
+using System.Windows.Controls;
 using System.Windows.Media;
-using Wpf.Ui.Controls;
 
 namespace ApexMapper.App.Views;
 
@@ -22,15 +20,13 @@ internal static class VisualTree
         }
     }
 
-    /// <summary>
-    /// WPF-UI's expander takes keyboard focus on a toggle with no name of its own, so a screen
-    /// reader would say only "button". The toggle takes the row's name, such as "S, Calibrated".
-    /// </summary>
-    public static void NameExpanderToggle(CardExpander expander)
+    // Keep enough width for the editor, and leave it in view beneath a long list.
+    public static void ArrangeEditor(double width, Border panel, ListBox list)
     {
-        if (expander.Template?.FindName("ExpanderToggleButton", expander) is UIElement toggle)
-        {
-            BindingOperations.SetBinding(toggle, AutomationProperties.NameProperty, new Binding { Path = new PropertyPath(AutomationProperties.NameProperty), Source = expander });
-        }
+        var stacked = width < 784;
+        DockPanel.SetDock(panel, stacked ? Dock.Top : Dock.Left);
+        panel.Width = stacked ? double.NaN : 328;
+        panel.Margin = stacked ? new Thickness(0, 0, 0, 16) : new Thickness(0, 0, 16, 0);
+        list.MaxHeight = stacked ? 160 : 560;
     }
 }

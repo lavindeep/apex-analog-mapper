@@ -25,15 +25,8 @@ public partial class ProfilePage : UserControl
         };
     }
 
-    // Leave room for the slider labels and values even at the minimum window width.
-    private void OnSizeChanged(object sender, SizeChangedEventArgs e)
-    {
-        var stacked = e.NewSize.Width < 784;
-        DockPanel.SetDock(ListPanel, stacked ? Dock.Top : Dock.Left);
-        ListPanel.Width = stacked ? double.NaN : 328;
-        ListPanel.Margin = stacked ? new Thickness(0, 0, 0, 16) : new Thickness(0, 0, 16, 0);
-        Bindings.MaxHeight = stacked ? 160 : 560;
-    }
+    private void OnSizeChanged(object sender, SizeChangedEventArgs e) =>
+        VisualTree.ArrangeEditor(e.NewSize.Width, ListPanel, Bindings);
 
     // Capture disables the editor. Removing the last binding hides its button.
     private void KeepFocus() => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>

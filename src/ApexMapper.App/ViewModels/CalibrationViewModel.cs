@@ -47,7 +47,7 @@ public sealed class CalibrationRowViewModel : ObservableObject
         {
             if (value != _isExpanded && !_owner.CanToggle(this))
             {
-                // Tell the expander the row stayed as it was.
+                // Keep the running step selected.
                 Raise(nameof(IsExpanded));
                 return;
             }
@@ -61,6 +61,7 @@ public sealed class CalibrationRowViewModel : ObservableObject
                 {
                     IsSaved = false;
                     Message = null;
+                    _owner.RefreshSelection();
                 }
             }
         }
@@ -209,8 +210,7 @@ public sealed class CalibrationRowViewModel : ObservableObject
     }
 
     /// <summary>
-    /// The key was just saved. Its steps stay folded under the result until the row is
-    /// closed and opened again, so the result and the next key stay in view.
+    /// A saved key shows its result until the user selects another key or starts again.
     /// </summary>
     public bool IsSaved
     {
@@ -228,7 +228,7 @@ public sealed class CalibrationRowViewModel : ObservableObject
     public bool ShowsSteps => !NeedsSensor && !_saved && _owner.SensorProblem is null;
 
     /// <summary>The hint to find the sensor of a key whose bar does not move, once there is a reading to watch.</summary>
-    public bool ShowsSensorHint => ShowsSteps && _raw is not null;
+    public bool ShowsSensorHint => ShowsSteps && !IsBusy && _raw is not null;
 
     public bool HasReading => _raw is not null;
 
@@ -236,7 +236,7 @@ public sealed class CalibrationRowViewModel : ObservableObject
     public bool ShowsWaiting => ShowsSteps && _raw is null;
 
     /// <summary>What to wait for, except when the readings stopped with a reason, when the page's error says what to do instead.</summary>
-    public string? WaitingText => ShowsWaiting && _owner.SensorProblem is null ? "Waiting for the keyboard's readings. Choose a step when its button turns on." : null;
+    public string? WaitingText => ShowsWaiting && _owner.SensorProblem is null ? "Waiting for the keyboard's readings." : null;
 
     /// <summary>A key with no known sensor shows only Find sensor, except while it runs.</summary>
     public bool ShowsSensorStep => NeedsSensor && _owner.SensorProblem is null;
@@ -249,6 +249,7 @@ public sealed class CalibrationRowViewModel : ObservableObject
 
     internal void RefreshAll()
     {
+        Raise(nameof(NextKey));
         Raise(nameof(SensorIndex));
         Raise(nameof(NeedsSensor));
         Raise(nameof(IsCalibrated));
@@ -352,7 +353,23 @@ public sealed class CalibrationViewModel : ObservableObject
         private set => Set(ref _rows, value);
     }
 
-    /// <summary>The card is expanded; the keyboard is read only then.</summary>
+    // Replacing the list after a save briefly clears the ListBox selection.
+    // Keep the saved key and its result visible until another key is chosen.
+    public CalibrationRowViewModel? SelectedRow
+    {
+        get => _rows.FirstOrDefault(row => row.IsExpanded);
+        set
+        {
+            if (value is not null)
+            {
+                value.IsExpanded = true;
+            }
+        }
+    }
+
+    internal void RefreshSelection() => Raise(nameof(SelectedRow));
+
+    /// <summary>The page reads the keyboard only while visible.</summary>
     public bool IsOpen
     {
         get => _isOpen;
@@ -396,10 +413,9 @@ public sealed class CalibrationViewModel : ObservableObject
 
     /// <summary>How to use the list, or null while calibration can't run.</summary>
     public string? KeysNote => !CanCalibrate || _sensorProblem is not null ? null
-        : _rows.All(r => r.IsCalibrated) ? "Every key is calibrated. Open a key to see its saved readings or calibrate it again."
-        : _rows.Any(r => r.NeedsSensor) ? "The app has not been tested with this keyboard, so it finds each key's sensor before it takes the key's readings. Keep the other keys up while a step runs."
-        : _rows.All(r => r.Stored is not null) ? "A key's bar fills as you press the key, and the marks show its released and fully pressed readings. Keep the other keys up while a step runs."
-        : "Calibrate each key with its two steps. A key's bar fills as you press the key, and the marks show its released and fully pressed readings. Keep the other keys up while a step runs.";
+        : _rows.All(r => r.IsCalibrated) ? "Select a key to check its saved readings or calibrate it again."
+        : _rows.Any(r => r.NeedsSensor) ? "Find each key's sensor first. Keep the other keys up while a step runs."
+        : "Calibrate each key with its two steps. Keep the other keys up while a step runs.";
 
     /// <summary>The calibration file's problem, and keys to redo after a firmware change (A15).</summary>
     public string? Problem
@@ -542,6 +558,7 @@ public sealed class CalibrationViewModel : ObservableObject
                 other.IsExpanded = false;
             }
         }
+        RefreshSelection();
     }
 
     internal bool CanStep(CalibrationRowViewModel row, CalibrationStep step) => CanCalibrate && _run is null && step switch
@@ -797,10 +814,11 @@ public sealed class CalibrationViewModel : ObservableObject
                 row.IsExpanded = false;
             }
         }
-        else if (!rows.Any(r => r.IsExpanded) && FirstToCalibrate(rows) is { } next)
+        else if (!rows.Any(r => r.IsExpanded) && (FirstToCalibrate(rows) ?? rows.FirstOrDefault()) is { } next)
         {
             next.IsExpanded = true;
         }
+        RefreshSelection();
         Raise(nameof(Summary));
         Raise(nameof(Problem));
         Raise(nameof(Blocker));

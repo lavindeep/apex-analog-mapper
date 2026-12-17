@@ -33,7 +33,6 @@
   <Thickness x:Key="AboveAction">0,12,0,0</Thickness>
   <Thickness x:Key="PanelPadding">16</Thickness>
   <Thickness x:Key="AboveSection">0,24,0,12</Thickness>
-  <Thickness x:Key="AboveGroup">0,32,0,0</Thickness>
   <sys:Double x:Key="ControlHeight">36</sys:Double>
   <CornerRadius x:Key="ControlCornerRadius">4</CornerRadius>
   <CornerRadius x:Key="PanelRadius">8</CornerRadius>
@@ -80,6 +79,11 @@
             <Border x:Name="Mark" Width="3" Height="20" CornerRadius="2" HorizontalAlignment="Left" />
           </Grid>
           <ControlTemplate.Triggers>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="Fill" Property="BorderBrush" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+              <Setter TargetName="Fill" Property="BorderThickness" Value="1" />
+              <Setter TargetName="Fill" Property="Padding" Value="11,3" />
+            </Trigger>
             <Trigger Property="IsMouseOver" Value="True">
               <Setter TargetName="Fill" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
             </Trigger>
@@ -154,12 +158,6 @@
     </Style.Triggers>
   </Style>
 
-  <!-- A row is a button in WPF-UI. Rows here only hold text and their own controls, so Tab skips them.
-       Based on WPF-UI's style by name, since this style takes the type as its key. -->
-  <Style TargetType="ui:CardControl" BasedOn="{StaticResource DefaultUiCardControlStyle}">
-    <Setter Property="Focusable" Value="False" />
-  </Style>
-
   <!-- A ring for work under way. With Windows' animation effects off it holds still, since storyboards then finish
        at once (App.xaml.cs) and a ring that repeats forever would spin a thousand times too fast. -->
   <Style x:Key="Busy" TargetType="ui:ProgressRing" BasedOn="{StaticResource {x:Type ui:ProgressRing}}">
@@ -172,31 +170,11 @@
     </Style.Triggers>
   </Style>
 
-  <!-- A card's second header line: what is chosen, or what is missing. -->
+  <!-- Secondary context in the game picker. -->
   <Style x:Key="CardSummary" TargetType="ui:TextBlock">
     <Setter Property="FontTypography" Value="Caption" />
     <Setter Property="Appearance" Value="Secondary" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-  </Style>
-
-  <!-- A row's second line, which wraps rather than cut off beside the row's controls, and no wider than reads easily. -->
-  <Style x:Key="RowDescription" TargetType="ui:TextBlock" BasedOn="{StaticResource CardSummary}">
-    <Setter Property="TextWrapping" Value="Wrap" />
-    <Setter Property="TextTrimming" Value="None" />
-    <Setter Property="MaxWidth" Value="440" />
-    <Setter Property="HorizontalAlignment" Value="Left" />
-  </Style>
-
-  <!-- Body text that wraps at about 80 characters, with room below it. -->
-  <Style x:Key="Paragraph" TargetType="ui:TextBlock">
-    <Setter Property="TextWrapping" Value="Wrap" />
-    <Setter Property="MaxWidth" Value="560" />
-    <Setter Property="HorizontalAlignment" Value="Left" />
-    <Setter Property="Margin" Value="0,0,0,8" />
-  </Style>
-
-  <Style x:Key="Note" TargetType="ui:TextBlock" BasedOn="{StaticResource Paragraph}">
-    <Setter Property="Appearance" Value="Secondary" />
   </Style>
 
   <!-- The app's update button on Home and Settings: a download for the steps that install, the update row's arrows for a check,
@@ -236,32 +214,29 @@
     <Setter Property="HorizontalAlignment" Value="Center" />
   </Style>
 
-  <!-- A numbered step's marker, and its title. -->
   <Style x:Key="StepNumber" TargetType="Border">
-    <Setter Property="Width" Value="28" />
-    <Setter Property="Height" Value="28" />
-    <Setter Property="CornerRadius" Value="14" />
-    <Setter Property="BorderThickness" Value="1.5" />
-    <Setter Property="BorderBrush" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
-    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="Width" Value="24" />
+    <Setter Property="Height" Value="24" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="{DynamicResource ControlStrongStrokeColorDefaultBrush}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="0,0,12,0" />
   </Style>
-  <!-- A step that is done: a check mark in place of its number. -->
-  <Style x:Key="StepDone" TargetType="ui:SymbolIcon">
-    <Setter Property="Symbol" Value="CheckmarkCircle24" />
-    <Setter Property="Filled" Value="True" />
-    <Setter Property="FontSize" Value="28" />
-    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
-    <Setter Property="VerticalAlignment" Value="Top" />
-  </Style>
-  <Style x:Key="StepNumberText" TargetType="ui:TextBlock">
-    <Setter Property="FontTypography" Value="BodyStrong" />
-    <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+  <Style x:Key="StepNumberText" TargetType="ui:TextBlock" BasedOn="{StaticResource Caption}">
+    <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style x:Key="StepTitle" TargetType="ui:TextBlock">
-    <Setter Property="FontTypography" Value="BodyStrong" />
-    <Setter Property="Margin" Value="0,4,0,8" />
+  <Style x:Key="StepDone" TargetType="ui:SymbolIcon">
+    <Setter Property="Symbol" Value="CheckmarkCircle24" />
+    <Setter Property="FontSize" Value="24" />
+    <Setter Property="Margin" Value="0,0,12,0" />
+    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+  </Style>
+  <Style x:Key="StepTitle" TargetType="ui:TextBlock" BasedOn="{StaticResource RowTitle}">
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="MinHeight" Value="24" />
   </Style>
 
   <!-- A warning that stays until its cause goes: no close button. -->
