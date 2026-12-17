@@ -41,6 +41,7 @@ public sealed class MappingSessionTests : IDisposable
     private readonly MappingSession _session;
     private readonly GCLatencyMode _latencyBefore = GCSettings.LatencyMode;
     private readonly ManualResetEventSlim _release = new(false);
+    private readonly ManualResetEventSlim _stopGate = new(false);
     private readonly FakeRawInput _rawInput = new();
     private FakeForeground? _foreground;
     private DriverState _driverState = DriverState.Running;
@@ -78,11 +79,13 @@ public sealed class MappingSessionTests : IDisposable
     public void Dispose()
     {
         _release.Set();
+        _stopGate.Set();
         _rawInput.Release();
         _connectGate?.Set();
         _session.Dispose();
         _keyboards.Dispose();
         _release.Dispose();
+        _stopGate.Dispose();
     }
 
     private FakeGame Game => _games[^1];
@@ -133,10 +136,24 @@ public sealed class MappingSessionTests : IDisposable
     }
 
     /// <summary>Holds the session thread inside its next health check until <see cref="FakeRawInput.Release"/>.</summary>
-    private void HoldTheSessionThread()
+    private Task HoldTheSessionThreadAsync() =>
+        _rawInput.HoldAsync().WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+    private void HoldStop()
     {
-        _rawInput.Hold();
-        Eventually(() => _rawInput.Held, "the session thread to be held", MappingSession.HealthCheckMs * 8);
+        _session.StateChanged += state =>
+        {
+            if (state == SessionState.Stopping)
+            {
+                _stopGate.Wait(TestContext.Current.CancellationToken);
+            }
+        };
+    }
+
+    private void WaitForRawInputReads(int count)
+    {
+        var target = _rawInput.Reads + count;
+        Eventually(() => _rawInput.Reads >= target, "the watchdog to read Raw Input");
     }
 
     /// <summary>An OS event time later than any real key event on this machine, as Raw Input would report one the hook never saw.</summary>
@@ -418,7 +435,7 @@ public sealed class MappingSessionTests : IDisposable
     public async Task A_removal_of_this_or_an_unknown_board_pauses_at_once_and_the_debounced_list_resumes_with_keys_gated(string which)
     {
         await RunningWithSpaceHeld();
-        HoldTheSessionThread();
+        await HoldTheSessionThreadAsync();
 
         // Pump thread: a keyboard went away. The debounced list, 500 ms later, still has the board (a replug).
         _keyboards.OnDeviceChanged(1, arrived: false, which == "this board" ? KeyboardId : null);
@@ -695,16 +712,9 @@ public sealed class MappingSessionTests : IDisposable
     [Fact]
     public async Task A_stalled_engine_is_unplugged_by_the_watchdog_itself_and_its_late_return_never_reaches_the_driver()
     {
-        using var holdStop = new ManualResetEventSlim(false);
         await RunningWithSpaceHeld();
         var hook = _session.Hook!;
-        _session.StateChanged += state =>
-        {
-            if (state == SessionState.Stopping)
-            {
-                holdStop.Wait(TestContext.Current.CancellationToken);
-            }
-        };
+        HoldStop();
         WedgeTheEngine();
         var clock = Stopwatch.StartNew();
 
@@ -717,7 +727,7 @@ public sealed class MappingSessionTests : IDisposable
         var log = _driver.Log;
         Assert.Equal(["submit neutral", "disconnect"], log.Skip(log.Count - 2));
 
-        holdStop.Set();
+        _stopGate.Set();
         Eventually(() => _session.State == SessionState.Idle, "the session to stop");
         _release.Set();
         Eventually(() => _driver.Log.Count == log.Count + 1, "the stuck submit to land");
@@ -746,36 +756,33 @@ public sealed class MappingSessionTests : IDisposable
     }
 
     /// <summary>
-    /// Health checks queue up behind a held session thread while the watchdog removes the
-    /// hook for a stall. When they run, before the stop does, none may put a hook back.
+    /// Queue a hook repair ahead of the stop. Once the watchdog has removed the hook
+    /// for a stall, even a pending repair must leave it off.
     /// </summary>
     [Fact]
-    public async Task A_health_check_queued_behind_a_stall_never_puts_the_hook_back()
+    public async Task A_hook_repair_queued_before_a_stall_never_puts_the_hook_back()
     {
-        using var holdStop = new ManualResetEventSlim(false);
         await RunningWithSpaceHeld();
         var hook = _session.Hook!;
-        _session.StateChanged += state =>
-        {
-            if (state == SessionState.Stopping)
-            {
-                holdStop.Wait(TestContext.Current.CancellationToken);
-            }
-        };
-        WedgeTheEngine();
-        HoldTheSessionThread();
+        await HoldTheSessionThreadAsync();
+        HoldStop();
 
+        WaitForRawInputReads(1);
+        _rawInput.LastEventTime = FutureEventTime(60_000);
+        // By the next read after the loss, the hook thread has posted the repair.
+        WaitForRawInputReads(Watchdog.HookLossChecks + 1);
+
+        WedgeTheEngine();
         Press(Space, down: false);
         Eventually(() => !hook.IsInstalled && !_driver.Connected, "the watchdog to unplug the pad and remove the hook");
-        Thread.Sleep(3 * MappingSession.HealthCheckMs);
         _rawInput.Release();
 
-        // The queued checks have run; the stop is held at its start.
+        // The repair has run and the stop is held at its start.
         Eventually(() => _session.State == SessionState.Stopping, "the stop to begin");
         Assert.Same(hook, _session.Hook);
         Assert.False(hook.IsInstalled);
         Assert.Equal(0, _session.Status().HookReinstalls);
-        holdStop.Set();
+        _stopGate.Set();
         Eventually(() => _session.State == SessionState.Idle, "the session to stop");
         Assert.Equal(EndReason.EngineStalled, _session.LastEnd!.Reason);
     }
@@ -786,7 +793,7 @@ public sealed class MappingSessionTests : IDisposable
         await RunningWithSpaceHeld();
         var first = _session.Hook!;
         // Let the watchdog take its baseline for the focus it just saw.
-        Thread.Sleep(3 * KeyboardHook.TimerMs);
+        WaitForRawInputReads(1);
 
         // Raw Input saw a key the hook never did, as when Windows drops the hook. Real key
         // events on this machine are all older than this one, so typing cannot hide it.
@@ -807,7 +814,7 @@ public sealed class MappingSessionTests : IDisposable
 
         // The new hook is judged from its own start: a second loss is noticed too.
         var second = _session.Hook!;
-        Thread.Sleep(3 * KeyboardHook.TimerMs);
+        WaitForRawInputReads(1);
         _rawInput.LastEventTime = FutureEventTime(120_000);
         Eventually(() => _session.Status().HookReinstalls == 2 && !ReferenceEquals(_session.Hook, second), "a second reinstall");
 
@@ -944,7 +951,7 @@ public sealed class MappingSessionTests : IDisposable
     {
         await RunningWithSpaceHeld();
         var hook = _session.Hook!;
-        HoldTheSessionThread();
+        await HoldTheSessionThreadAsync();
 
         _session.CrashStop();
 

@@ -195,11 +195,23 @@ internal sealed class FakeRawInput : IRawInputActivity
     private readonly ManualResetEventSlim _release = new(true);
     private int _time;
     private int _running = 1;
-    private int _held;
+    private readonly TaskCompletionSource _held = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private int _reads;
+
+    public int Reads => Volatile.Read(ref _reads);
 
     public uint LastEventTime
     {
-        get => Throws ? throw new InvalidOperationException("Raw Input read failed.") : (uint)Volatile.Read(ref _time);
+        get
+        {
+            if (Throws)
+            {
+                throw new InvalidOperationException("Raw Input read failed.");
+            }
+            var time = (uint)Volatile.Read(ref _time);
+            Interlocked.Increment(ref _reads);
+            return time;
+        }
         set => Volatile.Write(ref _time, (int)value);
     }
 
@@ -212,9 +224,8 @@ internal sealed class FakeRawInput : IRawInputActivity
         {
             if (!_release.IsSet)
             {
-                Volatile.Write(ref _held, 1);
+                _held.TrySetResult();
                 _release.Wait();
-                Volatile.Write(ref _held, 0);
             }
             return Volatile.Read(ref _running) != 0;
         }
@@ -225,10 +236,12 @@ internal sealed class FakeRawInput : IRawInputActivity
         set => Volatile.Write(ref _running, value ? 1 : 0);
     }
 
-    /// <summary>The session thread is inside a held health check.</summary>
-    public bool Held => Volatile.Read(ref _held) != 0;
-
-    public void Hold() => _release.Reset();
+    /// <summary>Completes when the session thread reaches the next health check.</summary>
+    public Task HoldAsync()
+    {
+        _release.Reset();
+        return _held.Task;
+    }
 
     public void Release() => _release.Set();
 }
