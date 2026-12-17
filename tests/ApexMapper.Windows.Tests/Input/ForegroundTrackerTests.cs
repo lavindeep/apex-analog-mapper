@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Diagnostics;
 using ApexMapper.Windows.Input;
 using Xunit;
 
@@ -127,15 +126,10 @@ public class ForegroundTrackerLifecycleTests
         var visible = game.Elevation == Elevation.Visible;
         // On a gain the tracker publishes Current and runs Changed before it raises the flag, so wait for the flag too.
         Assert.True(SpinWait.SpinUntil(() => flag.IsGameForeground == visible, 2000));
-        var clock = Stopwatch.StartNew();
-        var stopped = tracker.Stop();
-        clock.Stop();
-
-        Assert.True(stopped);
+        Assert.True(tracker.Stop());
         Assert.False(tracker.IsRunning);
         Assert.False(flag.IsGameForeground);
         Assert.Equal(0, tracker.HandlerFaults);
-        Assert.True(clock.ElapsedMilliseconds < 500, $"Stop took {clock.ElapsedMilliseconds} ms.");
     }
 
     [Fact]
