@@ -52,7 +52,7 @@ public sealed class StatusViewModelTests : IDisposable
 
         _h.ChooseTkl();
         status.Tick(_h.Now);
-        Assert.Equal("Launch your game, then choose it in the Game row below.", status.Blocker);
+        Assert.Equal("Launch your game, then choose its window under Game.", status.Blocker);
         Assert.False(status.BlockedByKeyboard);
 
         _h.Workspace.GamePath = AppHarness.Game;
@@ -442,7 +442,11 @@ public sealed class StatusViewModelTests : IDisposable
         _h.Session.NextStatus = running with { SubmitCount = 1500 };
         status.Tick(_h.Now + 1000);
 
-        Assert.Equal($"Keyboard read every {1.2:0.0} ms, and 99% of reads within {2.5:0.0} ms. Controller updated 1000 times a second.", status.Timing);
+        Assert.Equal(new MappingTiming($"{1.2:0.0} ms", $"{2.5:0.0} ms", "1000 Hz"), status.Timing);
+
+        _h.Session.NextStatus = running with { GameHasFocus = false };
+        status.Tick(_h.Now + 1100);
+        Assert.Equal(new MappingTiming($"{1.2:0.0} ms", $"{2.5:0.0} ms", null), status.Timing);
 
         _h.Session.Move(SessionState.Paused);
         status.Tick(_h.Now + 1250);

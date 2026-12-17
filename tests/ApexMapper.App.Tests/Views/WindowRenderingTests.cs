@@ -179,6 +179,16 @@ public sealed class WindowRenderingTests
                 main.Status.Tick(h.Now + ms);
             }
         }),
+        new("mapping-foreground-narrow", Ready, async (main, h) =>
+        {
+            await main.Status.StartAsync();
+            var running = new SessionStatus(SessionState.Running, null, GameRunning: true, GameHasFocus: true, GameElevation: Elevation.Visible, FallbackKeys: 0,
+                SensorProblem: null, KeysAwaitingRelease: false, SubmitCount: 0, HookReinstalls: 0, RestartRequired: false, CycleP50Ms: 1.5f, CycleP99Ms: 2.9f);
+            h.Session.NextStatus = running;
+            main.Status.Tick(h.Now);
+            h.Session.NextStatus = running with { SubmitCount = 1000 };
+            main.Status.Tick(h.Now + 1000);
+        }, Narrow: true),
         new("paused", Ready, async (main, h) =>
         {
             await main.Status.StartAsync();

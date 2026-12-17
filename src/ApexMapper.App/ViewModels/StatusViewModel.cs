@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Globalization;
 using System.IO;
 using ApexMapper.App.Model;
 using ApexMapper.App.Mvvm;
@@ -14,7 +13,9 @@ using ApexMapper.Windows.Session;
 
 namespace ApexMapper.App.ViewModels;
 
-/// <summary>How the status card looks: its icon and colour.</summary>
+public sealed record MappingTiming(string Median, string Percentile99, string? ControllerRate);
+
+/// <summary>The colour of the dot beside the session state.</summary>
 public enum StatusTone
 {
     Ready,
@@ -54,7 +55,7 @@ public sealed class StatusViewModel : ObservableObject
     private bool _blockedByKeyboard;
     /// <summary>The warnings and sensor faults logged since the last session ended: each is logged once a session.</summary>
     private readonly HashSet<string> _logged = [];
-    private string? _timing;
+    private MappingTiming? _timing;
     private HashSet<ScanCode> _mappedKeys = [];
     private bool _otherKeyboardSeen;
     private bool _otherKeyboardShown;
@@ -202,7 +203,7 @@ public sealed class StatusViewModel : ObservableObject
     public bool CanStop => _workspace.SessionActive;
 
     /// <summary>Sensor cycle and controller updates while mapping (A12).</summary>
-    public string? Timing
+    public MappingTiming? Timing
     {
         get => _timing;
         private set => Set(ref _timing, value);
@@ -286,10 +287,9 @@ public sealed class StatusViewModel : ObservableObject
             _rateFrom = null;
             _rate = 0;
         }
+        // The pad still sends updates at rest. Only show its rate while the game is in front.
         Timing = _status.State == SessionState.Running && float.IsFinite(_status.CycleP50Ms)
-            ? string.Create(CultureInfo.CurrentCulture, $"Keyboard read every {_status.CycleP50Ms:0.0} ms, and 99% of reads within {_status.CycleP99Ms:0.0} ms.")
-                // The pad goes on sending at rest without the game, so the rate means something only with it in front.
-                + (_status.GameHasFocus ? string.Create(CultureInfo.CurrentCulture, $" Controller updated {_rate:0} times a second.") : "")
+            ? new MappingTiming($"{_status.CycleP50Ms:0.0} ms", $"{_status.CycleP99Ms:0.0} ms", _status.GameHasFocus ? $"{_rate:0} Hz" : null)
             : null;
     }
 
@@ -468,11 +468,11 @@ public sealed class StatusViewModel : ObservableObject
         }
         if (_workspace.GamePath is null)
         {
-            return ("Launch your game, then choose it in the Game row below.", "Choose your game", Fix.None);
+            return ("Launch your game, then choose its window under Game.", "Choose your game", Fix.None);
         }
         if (_workspace.ActiveProfile is null)
         {
-            return ("The active profile could not be loaded. Choose a different profile in the Profile row below.", "Profile could not be loaded", Fix.None);
+            return ("Choose a different profile under Profile.", "Profile could not be loaded", Fix.None);
         }
         if (Compile(out var uncalibrated) is null)
         {

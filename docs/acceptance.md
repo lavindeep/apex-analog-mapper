@@ -21,18 +21,18 @@ Record the version, keyboard, firmware and game at the top of the run:
 - [ ] Nothing asks for administrator rights.
 - [ ] The app starts after the install, with its icon in the title bar, the taskbar,
       the Start menu and the desktop shortcut.
-- [ ] With ViGEmBus uninstalled, Home's status card asks for the driver with Start off,
+- [ ] With ViGEmBus uninstalled, Home asks for the driver with Start off,
       and Open ViGEmBus releases opens the official release page. After installing the
       driver and coming back to the window, Settings says it is running.
 
 ## First run
 
 - [ ] The Keyboard page finds the Apex Pro, shows its firmware and says it is tested.
-- [ ] The Game row on Home lists Forza while it runs, and remembers it after the app
+- [ ] The Game list on Home shows Forza while it runs, and remembers it after the app
       restarts.
 - [ ] Calibrating W, A, S and D works as the README describes. Holding a key during Set
       released is refused and says why.
-- [ ] Start stays off until all four are calibrated, and the status card says which are
+- [ ] Start stays off until all four are calibrated, and Home says which are
       missing.
 - [ ] With Narrator on, Change key reads out what the capture waits for, and a
       calibration step reads out what to do next.
@@ -51,7 +51,7 @@ Start mapping before launching the game, then drive for at least 30 minutes.
       maps them to.
 - [ ] W, A, S and D never also act as keyboard keys in the game.
 - [ ] Nothing stays pressed after a key is released, all race long.
-- [ ] The status card reads the keyboard about every 12 ms with the Forza profile,
+- [ ] Home shows a median keyboard read of about 12 ms with the Forza profile,
       and 99% of reads stay near that. The keyboard answers one sensor group every
       6 ms and the profile reads two.
 
@@ -61,7 +61,7 @@ Start mapping before launching the game, then drive for at least 30 minutes.
 - [ ] Back in the game while holding W: no throttle until W is released and pressed again.
 - [ ] Ctrl+Left Alt+F12 stops mapping at once, from inside the game.
 - [ ] Unplugging the keyboard mid-race pauses mapping with the controller at rest.
-      While paused, the status card shows no warning about keys that are only on or off
+      While paused, Home shows no warning about keys that are only on or off
       and no read timing. Plugging it back in resumes, and held keys wait for a release
       first.
 - [ ] Closing the game ends the session and says why.

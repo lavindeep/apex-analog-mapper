@@ -11,105 +11,132 @@
   <StackPanel>
     <views:StatusCard DataContext="{Binding Status}" />
 
-    <!-- A newer version, offered where it is seen. One press downloads it, the next restarts into it. -->
-    <ui:CardControl Margin="0,12,0,0" Icon="{ui:SymbolIcon ArrowSync24}" DataContext="{Binding Setup.Updates}"
-                    Visibility="{Binding Notice, Converter={StaticResource ShowWhenPresent}}">
-      <ui:CardControl.Header>
-        <StackPanel>
-          <ui:TextBlock Text="Updates" />
-          <ui:TextBlock Style="{StaticResource RowDescription}" Text="{Binding Notice}" views:Live.Text="{Binding NoticeSpoken}" />
-        </StackPanel>
-      </ui:CardControl.Header>
-      <ui:Button Style="{StaticResource UpdateAction}" Content="{Binding ActText}" Command="{Binding Act}"
-                 Visibility="{Binding ActText, Converter={StaticResource ShowWhenPresent}}" />
-    </ui:CardControl>
+    <Border Style="{StaticResource Panel}" Padding="16,12" Margin="{StaticResource AboveAction}" DataContext="{Binding Setup.Updates}"
+            Visibility="{Binding Notice, Converter={StaticResource ShowWhenPresent}}">
+      <DockPanel>
+        <ui:Button DockPanel.Dock="Right" Style="{StaticResource UpdateAction}" Margin="16,0,0,0"
+                   Content="{Binding ActText}" Command="{Binding Act}"
+                   Visibility="{Binding ActText, Converter={StaticResource ShowWhenPresent}}" />
+        <ui:TextBlock Style="{StaticResource Body}" VerticalAlignment="Center" Text="{Binding Notice}" views:Live.Text="{Binding NoticeSpoken}" />
+      </DockPanel>
+    </Border>
 
-    <ui:TextBlock Style="{StaticResource SectionTitle}" Text="Your setup" />
-
-    <ui:CardAction Icon="{ui:SymbolIcon Keyboard24}" Command="{Binding OpenKeyboard}" AutomationProperties.Name="Keyboard"
-                   AutomationProperties.HelpText="{Binding Keyboard.Description}">
-      <StackPanel>
-        <ui:TextBlock Text="Keyboard" />
-        <ui:TextBlock Style="{StaticResource RowDescription}" Text="{Binding Keyboard.Description}" views:Live.Text="{Binding Keyboard.Description}" />
-      </StackPanel>
-    </ui:CardAction>
-
-    <ui:CardControl Margin="0,4,0,0" Icon="{ui:SymbolIcon Games24}">
-      <ui:CardControl.Header>
-        <StackPanel>
-          <ui:TextBlock Text="Game" />
-          <ui:TextBlock Style="{StaticResource RowDescription}" Text="{Binding Game.RowText}" views:Live.Text="{Binding Game.RowText}" />
-        </StackPanel>
-      </ui:CardControl.Header>
-      <!-- The Game and Profile rows' controls share one width, so their pickers start on the same line. Picker first, for Tab. -->
-      <Grid Width="320" DataContext="{Binding Game}">
+    <ui:TextBlock Style="{StaticResource SectionTitle}" Text="Setup" />
+    <Border Style="{StaticResource Panel}">
+      <Grid>
         <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="*" />
-          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition />
+          <ColumnDefinition Width="24" />
+          <ColumnDefinition />
         </Grid.ColumnDefinitions>
-        <Grid>
-        <ComboBox ItemsSource="{Binding Games}" SelectedItem="{Binding Selected}" IsEnabled="{Binding CanChoose}"
-                  IsDropDownOpen="{Binding IsListOpen, Mode=OneWayToSource}" AutomationProperties.Name="Game">
-          <ComboBox.ItemTemplate>
-            <DataTemplate DataType="vm:GameItem">
-              <StackPanel>
-                <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
-                <ui:TextBlock Style="{StaticResource CardSummary}" Text="{Binding Detail}" />
-              </StackPanel>
-            </DataTemplate>
-          </ComboBox.ItemTemplate>
-        </ComboBox>
-        <ui:TextBlock Margin="12,0,36,0" VerticalAlignment="Center" IsHitTestVisible="False" Text="Choose a game window"
-                      Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                      Visibility="{Binding Selected, Converter={StaticResource ShowWhenAbsent}}" />
-        </Grid>
-        <ui:Button Grid.Column="1" Margin="8,0,0,0" MinWidth="36" MinHeight="36" VerticalAlignment="Center" Icon="{ui:SymbolIcon ArrowClockwise24}" ToolTip="Look for games again" Command="{Binding Refresh}"
-                   AutomationProperties.Name="Look for games again" />
-      </Grid>
-    </ui:CardControl>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
 
-    <ui:CardControl Margin="0,4,0,0" Icon="{ui:SymbolIcon Options24}">
-      <ui:CardControl.Header>
-        <StackPanel>
-          <ui:TextBlock Text="Profile" />
-          <ui:TextBlock Style="{StaticResource RowDescription}" Text="Which keys press which controller inputs"
+        <StackPanel DataContext="{Binding Game}">
+          <DockPanel Margin="{StaticResource AfterLabel}">
+            <ui:TextBlock Style="{StaticResource FieldLabel}" Margin="0,0,12,0" Text="Game" />
+            <ui:TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center" TextAlignment="Right"
+                          TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                          Text="{Binding Selected.Detail}" views:Live.Text="{Binding Selected.Detail}" />
+          </DockPanel>
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <!-- The closed picker only needs the title. The list identifies windows by executable too. -->
+            <ComboBox ItemsSource="{Binding Games}" SelectedItem="{Binding Selected}" IsEnabled="{Binding CanChoose}"
+                      IsDropDownOpen="{Binding IsListOpen, Mode=OneWayToSource}" AutomationProperties.Name="Game"
+                      ToolTip="{Binding Selected}">
+              <ComboBox.Resources>
+                <DataTemplate DataType="{x:Type vm:GameItem}">
+                  <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                </DataTemplate>
+              </ComboBox.Resources>
+              <ComboBox.ItemContainerStyle>
+                <Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
+                  <Setter Property="ContentTemplate">
+                    <Setter.Value>
+                      <DataTemplate>
+                        <StackPanel>
+                          <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                          <ui:TextBlock Style="{StaticResource CardSummary}" Text="{Binding Detail}" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </Setter.Value>
+                  </Setter>
+                </Style>
+              </ComboBox.ItemContainerStyle>
+            </ComboBox>
+            <ui:TextBlock Margin="12,0,32,0" VerticalAlignment="Center" IsHitTestVisible="False" Text="Choose a game"
+                          Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                          Visibility="{Binding Selected, Converter={StaticResource ShowWhenAbsent}}" />
+            <ui:Button Grid.Column="1" Style="{StaticResource IconButton}" Margin="{StaticResource BesideField}" Icon="{ui:SymbolIcon ArrowClockwise24}"
+                       ToolTip="Look for games again" Command="{Binding Refresh}" AutomationProperties.Name="Look for games again" />
+          </Grid>
+          <ui:TextBlock Style="{StaticResource Caption}" Margin="{StaticResource AboveCaption}" Text="{Binding RowText}" views:Live.Text="{Binding RowText}" />
+        </StackPanel>
+
+        <StackPanel Grid.Column="2">
+          <ui:TextBlock Style="{StaticResource FieldLabel}" Margin="{StaticResource AfterLabel}" Text="Profile" />
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <ComboBox ItemsSource="{Binding Profile.Profiles}" SelectedItem="{Binding Profile.Selected}"
+                      IsEnabled="{Binding Profile.CanSwitch}" AutomationProperties.Name="Profile" ToolTip="{Binding Profile.Selected.Name}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <ui:Button Grid.Column="1" Margin="{StaticResource BesideField}" Style="{StaticResource SecondaryButton}" Content="Edit profiles" Command="{Binding OpenProfile}" />
+          </Grid>
+          <ui:TextBlock Style="{StaticResource Caption}" Margin="{StaticResource AboveCaption}" Text="Key bindings and response curves"
                         Visibility="{Binding Profile.SwitchHint, Converter={StaticResource ShowWhenAbsent}}" />
-          <!-- Why the list is off: mapping is running, or there are changes to save. -->
-          <ui:TextBlock Style="{StaticResource RowDescription}" Text="{Binding Profile.SwitchHint}" views:Live.Text="{Binding Profile.SwitchHint}"
+          <ui:TextBlock Style="{StaticResource Caption}" Margin="{StaticResource AboveCaption}" Text="{Binding Profile.SwitchHint}" views:Live.Text="{Binding Profile.SwitchHint}"
                         Visibility="{Binding Profile.SwitchHint, Converter={StaticResource ShowWhenPresent}}" />
         </StackPanel>
-      </ui:CardControl.Header>
-      <Grid Width="320">
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="*" />
-          <ColumnDefinition Width="Auto" />
-        </Grid.ColumnDefinitions>
-        <ComboBox ItemsSource="{Binding Profile.Profiles}" SelectedItem="{Binding Profile.Selected}"
-                  IsEnabled="{Binding Profile.CanSwitch}" AutomationProperties.Name="Profile">
-          <ComboBox.ItemTemplate>
-            <DataTemplate>
-              <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-            </DataTemplate>
-          </ComboBox.ItemTemplate>
-        </ComboBox>
-        <ui:Button Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Stretch" Icon="{ui:SymbolIcon Edit24}" Content="Edit profiles" Command="{Binding OpenProfile}" />
+
+        <Border Grid.Row="1" Grid.ColumnSpan="3" Height="1" Margin="0,16,0,0" Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
+        <Grid Grid.Row="2" Grid.ColumnSpan="3" Margin="0,16,0,0">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+            <ui:TextBlock Style="{StaticResource FieldLabel}" Margin="0" Text="Keyboard" />
+            <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding Keyboard.Description}" views:Live.Text="{Binding Keyboard.Description}" />
+          </StackPanel>
+          <ui:Button Grid.Column="1" Style="{StaticResource SecondaryButton}" Content="Manage" Command="{Binding OpenKeyboard}"
+                     AutomationProperties.Name="Manage keyboard" AutomationProperties.HelpText="{Binding Keyboard.Description}" />
+        </Grid>
+        <Grid Grid.Row="3" Grid.ColumnSpan="3" Margin="0,16,0,0">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+            <ui:TextBlock Style="{StaticResource FieldLabel}" Margin="0" Text="Calibration" />
+            <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding Calibration.Summary}" views:Live.Text="{Binding Calibration.Summary}" />
+          </StackPanel>
+          <ui:Button Grid.Column="1" Style="{StaticResource SecondaryButton}" Content="Calibrate" Command="{Binding OpenCalibration}"
+                     AutomationProperties.Name="Calibrate keys" AutomationProperties.HelpText="{Binding Calibration.Summary}" />
+        </Grid>
       </Grid>
-    </ui:CardControl>
+    </Border>
 
-    <ui:CardAction Margin="0,4,0,0" Icon="{ui:SymbolIcon Gauge24}" Command="{Binding OpenCalibration}" AutomationProperties.Name="Calibration"
-                   AutomationProperties.HelpText="{Binding Calibration.Summary}">
-      <StackPanel>
-        <ui:TextBlock Text="Calibration" />
-        <ui:TextBlock Style="{StaticResource RowDescription}" Text="{Binding Calibration.Summary}" views:Live.Text="{Binding Calibration.Summary}" />
-      </StackPanel>
-    </ui:CardAction>
-
-    <ui:CardAction Margin="0,24,0,0" Icon="{ui:SymbolIcon Settings24}" Command="{Binding OpenSettings}" AutomationProperties.Name="Settings"
-                   AutomationProperties.HelpText="{Binding Setup.Summary}">
-      <StackPanel>
-        <ui:TextBlock Text="Settings" />
-        <ui:TextBlock Style="{StaticResource RowDescription}" Text="{Binding Setup.Summary}" views:Live.Text="{Binding Setup.Summary}" />
-      </StackPanel>
-    </ui:CardAction>
+    <DockPanel Margin="0,12,0,0">
+      <ui:Button Style="{StaticResource SubtleButton}" Icon="{ui:SymbolIcon Settings24}" Content="Settings"
+                 Command="{Binding OpenSettings}" AutomationProperties.HelpText="{Binding Setup.Summary}" />
+      <ui:TextBlock Margin="{StaticResource BesideField}" VerticalAlignment="Center" Style="{StaticResource Caption}"
+                    Text="{Binding Setup.Summary}" views:Live.Text="{Binding Setup.Summary}" />
+    </DockPanel>
   </StackPanel>
 </UserControl>
