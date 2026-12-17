@@ -9,17 +9,26 @@ runs:
         APEX_SCREENSHOTS: ${{ runner.temp }}\screenshots
         DOTNET_CLI_TELEMETRY_OPTOUT: '1'
         DOTNET_GENERATE_ASPNET_CERTIFICATE: 'false'
+        SelfContained: 'true'
+        # Keep runtime files on the build volume so all test projects can share them.
+        NUGET_PACKAGES: ${{ runner.temp }}\packages
+        CreateHardLinksForCopyLocalIfPossible: 'true'
       run: |
-        # Publishing for win-x64 needs a separate NuGet restore and intermediate files.
+        $version = "0.1.0-ci.$env:GITHUB_RUN_NUMBER"
+        $flags = @('-c', 'Release', '-p:RuntimeIdentifiers=win-x64', "-p:Version=$version")
+        dotnet build ApexAnalogMapper.slnx @flags
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+        # Publish the binaries under test without compiling them again.
         $pack = Start-Job -WorkingDirectory $PWD -ScriptBlock {
           $ErrorActionPreference = 'Stop'
-          $env:ArtifactsPath = Join-Path $env:RUNNER_TEMP 'package'
           dotnet tool install -g vpk --version 1.2.0
           if ($LASTEXITCODE) { throw "Velopack installation failed." }
-          scripts/pack.ps1 -Version "0.1.0-ci.$env:GITHUB_RUN_NUMBER"
+          $env:NoBuild = 'true'
+          scripts/pack.ps1 -Version $using:version
           if ($LASTEXITCODE) { throw "Packaging failed." }
         }
-        dotnet test ApexAnalogMapper.slnx -c Release
+        dotnet test ApexAnalogMapper.slnx @flags --no-build
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
         Receive-Job $pack -Wait -AutoRemoveJob
     - name: Upload window screenshots
