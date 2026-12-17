@@ -31,8 +31,7 @@ jobs:
           function Read-Response($request) {
             $request.GetAwaiter().GetResult() | ConvertFrom-Json
           }
-          function Read-Inputs($request) {
-            $root = Read-Response $request
+          function Read-Inputs($root) {
             if ($root.truncated -ne $false -or !$root.tree) { throw 'Incomplete Git tree' }
             # Directory IDs cover whole subtrees. Include new root files by default.
             $root.tree | Where-Object path -CNotIn 'docs','README.md','CONTRIBUTING.md','SECURITY.md','AGENTS.md' |
@@ -45,33 +44,39 @@ jobs:
             $api.Timeout = [TimeSpan]::FromSeconds(5)
             $api.DefaultRequestHeaders.Add('User-Agent', 'apex-mapper-ci')
             $api.DefaultRequestHeaders.Add('Authorization', "Bearer $env:GH_TOKEN")
-            $current = $api.GetStringAsync("git/trees/$env:GITHUB_SHA")
+            $latest = $match = $null
             $files = $api.GetStringAsync('actions/artifacts?per_page=40')
             $runs = $api.GetStringAsync('actions/workflows/ci.yml/runs?status=success&per_page=10&exclude_pull_requests=true')
+            $tree = $env:PUSH_TREE
+            if (!$tree) {
+              $tree = (Read-Response $api.GetStringAsync("git/commits/$env:GITHUB_SHA")).tree.sha
+            }
+            if ($tree -cnotmatch '^[0-9a-f]{40}$') { throw 'Missing Git tree' }
             $artifacts = (Read-Response $files).artifacts | Where-Object { $_.expired -eq $false -and $_.size_in_bytes -gt 0 }
             foreach ($run in (Read-Response $runs).workflow_runs) {
               if ($run.conclusion -ne 'success' -or $run.event -notin 'push','pull_request') { continue }
               if ($run.head_repository.full_name -ne $env:GITHUB_REPOSITORY -or $run.id -eq $env:GITHUB_RUN_ID) { continue }
               $names = ($artifacts | Where-Object { $_.workflow_run.id -eq $run.id }).name
               $number = $run.run_number
-              if ("window-screenshots-$number" -cnotin $names -or "apex-analog-mapper-ci-$number" -cnotin $names) { continue }
+              if ("apex-analog-mapper-ci-$number" -cnotin $names) { continue }
+              # The PR head can differ from the merge tree tested by Windows.
+              $screens = @($names -clike "window-screenshots-$number-*")
+              if ($screens.Count -ne 1 -or $screens[0] -cnotmatch "^window-screenshots-$number-([0-9a-f]{40})$") { continue }
+              $tested = $Matches[1]
+              if ($run.event -eq 'push' -and $tested -cne $run.head_commit.tree_id) { continue }
+              if ($tree -ceq $tested) { $match = $run; break }
+              if (!$latest) { $latest = $run; $priorTree = $tested }
+            }
 
-              $sha = $run.head_sha
-              if ($run.event -eq 'pull_request') {
-                # The branch tip can differ from the merge commit the PR job tested.
-                $jobs = (Read-Response $api.GetStringAsync("actions/runs/$($run.id)/jobs")).jobs
-                $steps = ($jobs | Where-Object { $_.name -eq 'build' -and $_.conclusion -eq 'success' }).steps
-                $build = $steps | Where-Object { $_.conclusion -eq 'success' -and $_.name -like 'Test and pack *' }
-                if ($build.name -cnotmatch '^Test and pack ([0-9a-f]{40})$') { break }
-                $sha = $Matches[1]
-              }
-              if ($sha -cnotmatch '^[0-9a-f]{40}$') { break }
-              $sameTree = $env:PUSH_TREE -and $run.event -eq 'push' -and $run.head_commit.tree_id -ceq $env:PUSH_TREE
-              if ($sameTree -or (Read-Inputs $current) -ceq (Read-Inputs $api.GetStringAsync("git/trees/$sha"))) {
-                Write-Host "::notice title=Build inputs match CI run $number::Download the tested package and screenshots from $($run.html_url)"
-                'verified=true' >> $env:GITHUB_OUTPUT
-              }
-              break
+            # Only compare documentation changes against the most recent complete build.
+            if (!$match -and $latest) {
+              $prior = $api.GetStringAsync("git/trees/$priorTree")
+              $current = Read-Response $api.GetStringAsync("git/trees/$tree")
+              if ((Read-Inputs $current) -ceq (Read-Inputs (Read-Response $prior))) { $match = $latest }
+            }
+            if ($match) {
+              Write-Host "::notice title=Build inputs match CI run $($match.run_number)::Download the tested package and screenshots from $($match.html_url)"
+              'verified=true' >> $env:GITHUB_OUTPUT
             }
           } catch {
             Write-Warning "Running Windows CI because the previous build could not be verified. $_"
@@ -83,6 +88,9 @@ jobs:
         id: checkout
         run: |
           git -c advice.detachedHead=false clone --depth=1 --no-tags --revision="$env:GITHUB_SHA" "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY.git" .
-      - name: Test and pack ${{ github.sha }}
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $tree = git rev-parse 'HEAD^{tree}'
+          "CI_TREE=$tree" >> $env:GITHUB_ENV
+      - name: Test and pack
         if: steps.checkout.outcome == 'success'
         uses: ./.github/actions/windows-ci

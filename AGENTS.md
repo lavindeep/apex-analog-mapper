@@ -121,11 +121,13 @@ The .NET 10 SDK from `global.json` builds the app, on Windows only.
 - To see the window, set `APEX_SCREENSHOTS` to a folder and run `WindowRenderingTests`.
   It saves all five pages in light and dark while ready, mapping or paused.
   Other scenarios save the pages they change.
-  Windows CI keeps the images in `window-screenshots-<run number>`.
-- CI compares the Git tree with a recent successful Windows run. It ignores only
-  `docs/` and the root files `README.md`, `AGENTS.md`, `CONTRIBUTING.md` and `SECURITY.md`.
-  If the inputs match and both artifacts are available, the summary links to that run.
-  Use its number for both downloads. Re-run CI on GitHub to force a fresh build.
+  Windows CI keeps the images in `window-screenshots-<run number>-<tree ID>`.
+  The ID identifies the files Windows tested, including the merge result on a PR.
+- CI checks the last ten successful runs for the same Git tree. For the latest build
+  it also compares the files outside `docs/`, `README.md`, `AGENTS.md`, `CONTRIBUTING.md`
+  and `SECURITY.md` at the root. If the inputs match and both downloads are available,
+  a notice on the run points to the tested build. Use that run's number for both
+  downloads. Re-run CI on GitHub to force a fresh build.
 - Windows CI runs Velopack and uploads only the portable build. The artifact
   `apex-analog-mapper-ci-<run number>` holds `ApexAnalogMapper-win-Portable.zip`.
   Extract it into an empty folder and run `current\ApexAnalogMapper.exe`.

@@ -49,7 +49,7 @@ What to put in the description:
 - Before and after screenshots for any change to the window.
 
 CI checks each push to a pull request. If a recent Windows run passed with the same
-build inputs, the summary links to that run's portable ZIP and screenshots. Otherwise
+build inputs, a notice tells you where to find its portable ZIP and screenshots. Otherwise
 CI builds, tests and packs the app again. If the downloads expire, a maintainer can
 re-run CI to make a fresh build.
 
